@@ -9,7 +9,7 @@ dist/
 secret.yaml
 
 # Réglages locaux de Claude Code
-.claude/settings.local.json
+.claude/
 
 # Système
 .DS_Store
