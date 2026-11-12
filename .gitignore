@@ -1,0 +1,16 @@
+# Dépendances et builds
+node_modules/
+dist/
+*.log
+
+# Secrets et environnements locaux (seuls les .env.example sont versionnés)
+.env*
+!.env.example
+secret.yaml
+
+# Réglages locaux de Claude Code
+.claude/settings.local.json
+
+# Système
+.DS_Store
+Thumbs.db
