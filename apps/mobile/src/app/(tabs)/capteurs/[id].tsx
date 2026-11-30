@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { api, type Period } from '@/api';
-import { capabilityLabel, describeDevice, formatNumber, formatValue, isFeatured, primaryCapability } from '@/capabilities';
+import { capabilityLabel, describeDevice, deviceValue, findCapability, formatNumber, isFeatured, primaryCapability, UNAVAILABLE } from '@/capabilities';
 import { DeviceTile } from '@/components/DeviceTile';
 import { Icon } from '@/components/Icon';
 import { Card, InfoRow, Pill, Screen } from '@/components/Layout';
@@ -68,6 +68,7 @@ export default function SensorScreen() {
   const unit = selected?.unit;
   const fmt = (v: number) => formatNumber(v, unit);
   const periodText = period === '24h' ? '24 heures' : '7 jours';
+  const battery = findCapability(device, 'battery');
   const otherValues = device.capabilities.filter((c) => isFeatured(c) && c.name !== 'battery');
 
   return (
@@ -83,8 +84,8 @@ export default function SensorScreen() {
         </View>
       </FadeIn>
 
-      <View style={styles.nowRow} accessible accessibilityLabel={`${primary ? capabilityLabel(primary.name) : 'Valeur'} : ${primary ? formatValue(primary, device.state[primary.name]) : '—'}, ${device.online ? 'en ligne' : 'hors ligne'}`}>
-        <Txt style={styles.now}>{primary ? formatValue(primary, device.state[primary.name]) : '—'}</Txt>
+      <View style={styles.nowRow} accessible accessibilityLabel={`${primary ? capabilityLabel(primary.name) : 'Valeur'} : ${deviceValue(device, primary)}, ${device.online ? 'en ligne' : 'hors ligne'}`}>
+        <Txt style={styles.now}>{deviceValue(device, primary)}</Txt>
         <Pill text={device.online ? 'En ligne' : 'Hors ligne'} tone={device.online ? 'ok' : 'warn'} />
       </View>
 
@@ -131,15 +132,15 @@ export default function SensorScreen() {
       )}
 
       <View style={styles.stats}>
-        <Stat label="Minimum" value={values.length ? fmt(Math.min(...values)) : '—'} />
-        <Stat label="Maximum" value={values.length ? fmt(Math.max(...values)) : '—'} />
-        <Stat label="Batterie" value={device.battery === null ? 'Secteur' : formatNumber(device.battery, '%')} />
+        <Stat label="Minimum" value={values.length ? fmt(Math.min(...values)) : UNAVAILABLE} />
+        <Stat label="Maximum" value={values.length ? fmt(Math.max(...values)) : UNAVAILABLE} />
+        <Stat label="Batterie" value={battery ? deviceValue(device, battery) : 'Secteur'} />
       </View>
 
       {otherValues.length > 1 && (
         <Card style={{ paddingVertical: 4 }}>
           {otherValues.map((c, i) => (
-            <InfoRow key={c.name} label={capabilityLabel(c.name)} value={formatValue(c, device.state[c.name])} last={i === otherValues.length - 1} />
+            <InfoRow key={c.name} label={capabilityLabel(c.name)} value={deviceValue(device, c)} last={i === otherValues.length - 1} />
           ))}
         </Card>
       )}

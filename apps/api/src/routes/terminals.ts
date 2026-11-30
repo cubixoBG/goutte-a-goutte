@@ -1,0 +1,76 @@
+// Terminaux côté utilisateur : liste, association par code, dissociation, appairage (admin).
+import { z } from 'zod';
+
+import type { App } from '../app.ts';
+import { authenticate, canSeeTerminal, httpError, requireAdmin, sha256 } from '../auth.ts';
+import { db, journal } from '../db.ts';
+import { idParams, terminalSchema } from '../schemas.ts';
+import { sendToTerminal } from '../services/realtime.ts';
+
+const claimBody = z.object({
+  code: z.string().regex(/^GAG-[A-Z0-9]{4}-[A-Z0-9]{4}$/),
+  name: z.string().trim().min(1).max(40),
+});
+const tags = ['terminaux'];
+
+const SELECT = `SELECT t.id, t.name, t.online, COALESCE(t.last_heartbeat, t.created_at) AS lastHeartbeat, t.pending_events AS pendingEvents,
+  (SELECT COUNT(*) FROM devices d WHERE d.terminal_id = t.id) AS deviceCount FROM terminals t`;
+type Row = { id: string; name: string; online: number; lastHeartbeat: string; pendingEvents: number; deviceCount: number };
+const toTerminal = (r: Row) => ({ ...r, online: r.online === 1 });
+
+export function registerTerminalRoutes(app: App) {
+  const auth = authenticate(app);
+
+  app.get('/terminals', { schema: { tags, summary: 'Terminaux visibles', response: { 200: z.array(terminalSchema) } }, preHandler: auth }, async (request) => {
+    const { role, id } = request.user;
+    return (db.prepare(`${SELECT} WHERE ? = 'admin' OR t.owner_id = ? ORDER BY t.created_at`).all(role, id) as Row[]).map(toTerminal);
+  });
+
+  app.post(
+    '/terminals/claim',
+    {
+      schema: { tags, summary: 'Associe un terminal à son compte avec le code GAG-XXXX-XXXX', body: claimBody, response: { 201: terminalSchema } },
+      preHandler: auth,
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } }, // freine la recherche de codes au hasard
+    },
+    async (request, reply) => {
+      const { code, name } = request.body;
+      const terminal = db.prepare('SELECT id, owner_id FROM terminals WHERE claim_code_hash = ?').get(sha256(code).toString('hex')) as
+        | { id: string; owner_id: string | null }
+        | undefined;
+      if (!terminal) throw httpError(404);
+      if (terminal.owner_id) throw httpError(409, 'Ce terminal est déjà associé à un compte.');
+      db.prepare('UPDATE terminals SET owner_id = ?, name = ? WHERE id = ?').run(request.user.id, name, terminal.id);
+      journal('terminal.claimed', `Terminal associé à l'utilisateur ${request.user.id}`, terminal.id);
+      return reply.code(201).send(toTerminal(db.prepare(`${SELECT} WHERE t.id = ?`).get(terminal.id) as Row));
+    },
+  );
+
+  app.delete('/terminals/:id', { schema: { tags, summary: 'Dissocie un terminal de son compte', params: idParams }, preHandler: auth }, async (request, reply) => {
+    if (!canSeeTerminal(request.user, request.params.id)) throw httpError(404);
+    db.prepare('UPDATE terminals SET owner_id = NULL WHERE id = ?').run(request.params.id);
+    journal('terminal.released', `Terminal dissocié par l'utilisateur ${request.user.id}`, request.params.id);
+    return reply.code(204).send();
+  });
+
+  app.post(
+    '/terminals/:id/permit-join',
+    {
+      schema: {
+        tags,
+        summary: 'Ouvre l’appairage Zigbee (admin)',
+        params: idParams,
+        body: z.object({ seconds: z.number().int().min(1).max(254) }),
+      },
+      preHandler: [auth, requireAdmin],
+    },
+    async (request, reply) => {
+      if (!canSeeTerminal(request.user, request.params.id)) throw httpError(404);
+      if (!sendToTerminal(request.params.id, { type: 'permit_join', seconds: request.body.seconds })) {
+        throw httpError(409, 'Le terminal est hors ligne.');
+      }
+      journal('terminal.permit_join', `Appairage ouvert ${request.body.seconds} s`, request.params.id);
+      return reply.code(202).send();
+    },
+  );
+}

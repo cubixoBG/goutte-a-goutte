@@ -65,7 +65,9 @@ Le jeton push est un `ExponentPushToken[...]` : l'API l'utilise pour envoyer les
 
 - `history` : points triés par date croissante, valeurs numériques uniquement (un binaire est converti en 0/1 par l'API).
 - `commands` : `202` signifie « reçu », **pas** « exécuté ». L'état réel arrive ensuite par le temps réel (`device.state`) et le résultat par `command.result`. L'app n'affiche « allumée » qu'à réception de l'état réel.
-- `durationMin` (optionnel, hypothèse de l'app mobile) : pour un arrosage, l'API programme elle-même l'arrêt de la pompe après cette durée, pour que la pompe s'arrête même si le téléphone est éteint.
+- `durationMin` (optionnel, entier de 1 à 15) : pour un allumage, l'API programme elle-même l'arrêt de la pompe après cette durée (vérifié toutes les 5 s, conservé en base), pour que la pompe s'arrête même si le téléphone est éteint. Quelle que soit l'origine de l'arrosage, l'API coupe la pompe au bout de **15 min** maximum.
+- `value` doit correspondre à la capacité (`valueOn`/`valueOff` pour un binaire, `min`/`max` pour un nombre, `values` pour une énumération), sinon `400`. Capacité en lecture seule : `400`. Terminal hors ligne ou passerelle non connectée : `409`.
+- L'arrosage apparaît dans `/watering-history` quand la pompe **confirme** être allumée (pas à l'envoi de la commande).
 
 ## Jardin
 
@@ -115,3 +117,70 @@ type GardenSummary = {
 
 - Reconnexion côté client : backoff exponentiel (1 s, 2 s, 4 s… plafonné à 30 s) avec jitter, arrêtée à la déconnexion de l'utilisateur.
 - Un message qui ne respecte pas ce format est ignoré par le client.
+
+## Précisions de l'implémentation (`apps/api`)
+
+- Visibilité : un utilisateur `user` ne voit que les terminaux associés à son compte (et leurs appareils, alertes, arrosages) ; un `admin` voit tout. Un appareil d'un autre compte répond `404`.
+- `/rules` : les règles sont communes à l'installation ; tout utilisateur connecté peut les activer ou les désactiver. Identifiants : `smart_watering`, `pump_safety`, `frost_alert`.
+- `/terminals/claim` : le code n'est utilisable que tant que le terminal n'a pas de propriétaire (`409` ensuite). `DELETE /terminals/:id` dissocie le terminal (ses données restent) ; le même code permet de l'associer de nouveau.
+- `lastHeartbeat` vaut la date de création tant que le terminal n'a jamais envoyé de battement.
+- `/garden/summary` : `month.energyKwh` = différence du compteur `energy` de la pompe depuis le 1er du mois (`null` sans mesure) ; `month.waterLiters` = somme estimée (durée × débit).
+- Corps d'erreur : `{ "error": "<message générique en français>" }`. `429` : trop de tentatives.
+
+## API terminal (passerelle du Raspberry Pi)
+
+Utilisée uniquement par la passerelle. Authentification **par terminal**, séparée des JWT utilisateurs (ADR 0006) :
+
+```
+Authorization: Terminal <TERMINAL_ID>:<TERMINAL_KEY>
+```
+
+`TERMINAL_ID`, `TERMINAL_KEY` et le code d'association sont créés par `npm run terminal:create -- --name "..."` dans `apps/api` et affichés une seule fois. Mauvaise clé : `401`. Limite : 120 requêtes/min par IP.
+
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| POST | `/terminal/heartbeat` | `{ pendingEvents: number, z2mOnline: boolean, offlineDevices?: string[] }` | `204` |
+| PUT | `/terminal/devices` | `{ devices: SyncedDevice[] }` (200 max) | `200 { created, updated }` |
+| POST | `/terminal/events` | `{ events: TerminalEvent[] }` (1 à 500) | `200 { accepted, duplicates, unknown }` |
+
+```ts
+type SyncedDevice = {
+  ieee: string;               // adresse Zigbee, identifiant stable
+  friendlyName: string;       // nom Zigbee2MQTT, devient le nom affiché
+  model: string;
+  vendor?: string;
+  description?: string;
+  capabilities: Capability[]; // déduites des exposes, même format que pour l'app
+};
+
+type TerminalEvent = {
+  ieee: string;
+  readings: Record<string, number | boolean | string | null>; // clé = nom de capacité
+  ts: string;                 // ISO 8601, date de la mesure sur le Pi
+};
+```
+
+- **Battement de cœur** : toutes les 30 s conseillé. Sans battement depuis **90 s**, le terminal et ses appareils passent hors ligne (`device.status` envoyé aux apps) ; au battement suivant, ils repassent en ligne.
+- **Capteur déconnecté** : `offlineDevices` contient la liste complète des `ieee` que Zigbee2MQTT n'arrive plus à joindre (absent = tous joignables). Un appareil est `online` seulement si son terminal, Zigbee2MQTT et lui-même répondent ; chaque changement est diffusé en `device.status`. Les mesures d'un appareil hors ligne ne servent plus au résumé ni aux règles. Démarrer un appareil hors ligne : `409` ; l'arrêter est toujours tenté.
+- **Synchronisation** : à envoyer au démarrage et à chaque changement de la liste Zigbee2MQTT (`bridge/devices`). Un appareil inconnu est créé et annoncé aux apps (`device.added`) sans modification de code. Les appareils absents de la liste ne sont pas supprimés. Le coordinateur ne doit pas être envoyé.
+- **Événements** : la passerelle peut rejouer sa file locale après une coupure. Un événement déjà reçu (même `ieee` + même `ts`) est ignoré (`duplicates`), un appareil non synchronisé est ignoré (`unknown`). Les valeurs vont dans l'historique ; l'état n'est mis à jour (et `device.state` diffusé) que si l'événement est plus récent que le dernier reçu. Les booléens sont stockés en 0/1.
+
+### Temps réel terminal : `GET /terminal/realtime` (WebSocket)
+
+- Premier message de la passerelle : `{ "type": "auth", "terminalId": "...", "key": "..." }`. Invalide ou absent sous 10 s : fermeture `4401`. Une nouvelle connexion du même terminal remplace l'ancienne (fermée en `4000`).
+- API → passerelle :
+
+```ts
+{ type: 'command', commandId: string, ieee: string, payload: Record<string, number | boolean | string> }
+// payload à publier tel quel sur zigbee2mqtt/<friendlyName>/set, ex. { "state": "ON" }
+{ type: 'permit_join', seconds: number }   // ouvrir l'appairage Zigbee
+```
+
+- Passerelle → API : `{ type: 'command.ack', commandId: string, ok: boolean, error?: string }` dès que la commande est publiée (ou a échoué). L'API transmet `command.result` à l'app.
+- Le **retour d'état réel** n'est pas l'ack : c'est l'événement suivant de l'appareil (`/terminal/events`, ex. `{ state: 'ON', power: 6.2 }`) qui déclenche `device.state` vers l'app.
+
+### Appairage (admin)
+
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| POST | `/terminals/:id/permit-join` | `{ seconds: 1..254 }` | `202` relayé à la passerelle · `403` non admin · `409` passerelle non connectée |

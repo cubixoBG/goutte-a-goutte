@@ -10,7 +10,7 @@ L'app doit être prête pour la démo alors que l'API n'existe pas encore. Elle 
 ## Décision
 - **expo-router** (navigation par fichiers) : `app/login.tsx`, groupe `app/(tabs)/` (Jardin, Capteurs, Arrosage, Alertes, Réglages). La garde d'authentification est un `Stack.Protected` dans `app/_layout.tsx` : sans jeton, les onglets n'existent pas.
 - **Client API typé** (`src/api/`) : une seule interface `ApiClient`. Chaque réponse HTTP et chaque message temps réel passe par un schéma **zod** ; une donnée invalide donne un état d'erreur, jamais un crash. `fetch` avec timeout de 10 s.
-- **Mode démo** : `EXPO_PUBLIC_API_MODE=mock` (défaut sans URL d'API) branche une implémentation en mémoire de la même interface (`src/api/mock/`), avec mesures qui varient et pompe confirmée après ~1 s. Les écrans ne savent pas quel mode est actif.
+- **Mode démo** : `EXPO_PUBLIC_API_MODE=mock` (à demander explicitement depuis le 2026-11-30 : par défaut, uniquement de vraies données, et « N/A » sinon) branche une implémentation en mémoire de la même interface (`src/api/mock/`), avec mesures qui varient et pompe confirmée après ~1 s. Les écrans ne savent pas quel mode est actif.
 - **Temps réel par WebSocket** (`/realtime`) authentifié par un **premier message** `{type:'auth', token}`, reconnexion avec backoff exponentiel plafonné + jitter.
 - **Commande de la pompe sans optimisme** : l'interface attend `device.state` (ou `command.result` en échec) avant d'afficher « allumée » ; message au bout de 10 s sans confirmation.
 - **Affichage générique** : `src/capabilities/` choisit libellé, format et icône selon `type`, `unit` et le nom de capacité (dictionnaire FR + repli lisible), jamais selon le modèle.

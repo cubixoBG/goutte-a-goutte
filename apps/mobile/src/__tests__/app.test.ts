@@ -3,7 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 
 import { parseServerMessage, reconnectDelay } from '../api/realtime';
 import { deviceSchema, TERMINAL_CODE, type Capability, type Device } from '../api/schemas';
-import { capabilityLabel, formatValue, primaryCapability } from '../capabilities';
+import { capabilityLabel, deviceValue, formatValue, primaryCapability } from '../capabilities';
+import { findPump, hideStale, isPumpOn, numeric } from '../live/garden';
 import { readConfig } from '../config';
 
 const cap = (c: Partial<Capability> & { name: string }): Capability => ({ type: 'numeric', access: 'read', ...c });
@@ -25,7 +26,39 @@ describe('affichage générique des capacités', () => {
     expect(formatValue(state, 'ON')).toBe('Allumée');
     expect(formatValue(state, 'OFF')).toBe('Éteinte');
     expect(formatValue(cap({ name: 'mode', type: 'enum' }), 'eco_mode')).toBe('Eco mode');
-    expect(formatValue(state, null)).toBe('—');
+    expect(formatValue(state, null)).toBe('N/A');
+  });
+
+  it('affiche « N/A » pour un capteur hors ligne, jamais sa dernière mesure', () => {
+    const soil = cap({ name: 'soil_moisture', unit: '%' });
+    const device = { online: true, state: { soil_moisture: 28 }, capabilities: [soil] } as unknown as Device;
+    expect(deviceValue(device, soil)).toBe('28 %');
+    expect(deviceValue({ ...device, online: false }, soil)).toBe('N/A');
+    expect(numeric({ ...device, online: false }, 'soil_moisture')).toBeNull();
+    expect(deviceValue(device, undefined)).toBe('N/A');
+  });
+
+  it('connexion perdue : toutes les valeurs passent en « N/A »', () => {
+    const soil = cap({ name: 'soil_moisture', unit: '%' });
+    const device = { online: true, state: { soil_moisture: 28 }, capabilities: [soil] } as unknown as Device;
+    expect(deviceValue(hideStale([device], true)![0]!, soil)).toBe('28\u00A0%');
+    expect(deviceValue(hideStale([device], false)![0]!, soil)).toBe('N/A');
+  });
+
+  it('capteur d’ouverture : true = fermé, même si Zigbee2MQTT annonce value_on = false', () => {
+    const contact = cap({ name: 'contact', type: 'binary', valueOn: false, valueOff: true });
+    expect(formatValue(contact, true)).toBe('Fermé');
+    expect(formatValue(contact, false)).toBe('Ouvert');
+  });
+
+  it('la pompe est la prise (state), pas un réglage, et n’est jamais « allumée » hors ligne', () => {
+    const lock = cap({ name: 'child_lock', type: 'binary', access: 'readwrite', valueOn: 'LOCK', valueOff: 'UNLOCK' });
+    const state = cap({ name: 'state', type: 'binary', access: 'readwrite', valueOn: 'ON', valueOff: 'OFF' });
+    const plug = { online: true, state: { state: 'ON', child_lock: 'LOCK' }, capabilities: [lock, state] } as unknown as Device;
+    expect(findPump([plug])?.capability.name).toBe('state');
+    expect(isPumpOn(findPump([plug]))).toBe(true);
+    expect(isPumpOn(findPump([{ ...plug, online: false }]))).toBe(false);
+    expect(findPump([{ ...plug, capabilities: [lock] }])).toBeUndefined();
   });
 
   it('ne met jamais la qualité du signal en vedette', () => {
@@ -65,8 +98,9 @@ describe('validation des données du serveur', () => {
 });
 
 describe('configuration', () => {
-  it('passe en mode démo sans URL d’API', () => {
-    expect(readConfig({ dev: false })).toMatchObject({ ok: true, mode: 'mock' });
+  it('sans URL d’API : erreur, jamais de données fictives par défaut', () => {
+    expect(readConfig({ dev: true }).ok).toBe(false);
+    expect(readConfig({ mode: 'mock', dev: true })).toMatchObject({ ok: true, mode: 'mock' });
   });
 
   it('refuse HTTP en production', () => {

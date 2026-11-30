@@ -20,10 +20,11 @@ export function useQuery<T>(fetcher: () => Promise<T>, deps: unknown[]): Query<T
     // Remise à zéro voulue quand les paramètres changent ou sur « Réessayer ».
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
-    setError(undefined);
     fetcher().then(
       (result) => {
         if (cancelled) return;
+        // L'erreur reste affichée jusqu'à un vrai succès : une nouvelle tentative ne veut pas dire que ça remarche.
+        setError(undefined);
         setData(result);
         setLoading(false);
       },

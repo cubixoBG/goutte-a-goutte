@@ -3,20 +3,23 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { confirmLogout } from '@/auth/confirm';
-import { formatNumber } from '@/capabilities';
+import { formatNumber, UNAVAILABLE } from '@/capabilities';
 import { GardenScene } from '@/components/GardenScene';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconKey } from '@/components/Icon';
 import { Card, TAB_BAR_SPACE } from '@/components/Layout';
 import { MoistureGauge } from '@/components/MoistureGauge';
 import { FadeIn, PulseDot } from '@/components/motion';
 import { PumpControl } from '@/components/PumpControl';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { Txt, type } from '@/components/Txt';
-import { findAirSensor, findPump, findSoilProbe, numeric } from '@/live/garden';
+import { findAirSensor, findPump, findSoilProbe, has, isPumpOn, numeric } from '@/live/garden';
 import { useLiveData } from '@/live/LiveDataProvider';
 import { useQuery } from '@/hooks/useQuery';
 import { colors, fonts, shadow } from '@/theme';
-import { today } from '@/utils/time';
+import { relativeTime, today } from '@/utils/time';
+
+// Plage par défaut de la règle d'arrosage, si le résumé n'est pas disponible.
+const DEFAULT_IDEAL = { min: 30, max: 45 };
 
 // Message principal selon l'humidité et la plage idéale.
 function soilMood(value: number, ideal: { min: number; max: number }) {
@@ -28,21 +31,24 @@ function soilMood(value: number, ideal: { min: number; max: number }) {
 
 export default function GardenScreen() {
   const { logout } = useAuth();
-  const { devices, duration } = useLiveData();
-  const summary = useQuery(() => api.getGardenSummary(), []);
-
+  const { devices, duration, reachable } = useLiveData();
   const list = devices.data ?? [];
   const soil = findSoilProbe(list);
   const air = findAirSensor(list);
   const pump = findPump(list);
-  const s = summary.data;
-  // Valeurs temps réel des capteurs, sinon celles du résumé.
-  const moisture = numeric(soil, 'soil_moisture') ?? s?.soilMoisture ?? null;
-  const soilTemp = numeric(soil, 'temperature') ?? s?.soilTemperature ?? null;
-  const airTemp = numeric(air, 'temperature') ?? s?.airTemperature ?? null;
+  // Rechargé quand la pompe démarre ou s'arrête, et quand la connexion revient.
+  const summary = useQuery(() => api.getGardenSummary(), [isPumpOn(pump), reachable]);
+  const error = devices.error ?? summary.error;
+  const s = reachable && !summary.error ? summary.data : undefined;
+  // Valeurs temps réel uniquement : un capteur hors ligne donne « N/A », pas une vieille mesure.
+  const moisture = numeric(soil, 'soil_moisture');
   const anyOnline = list.some((d) => d.online);
-  const link = list.length === 0 ? null : anyOnline ? { text: 'Jardin en ligne', color: colors.greenMid } : { text: 'Jardin hors ligne', color: colors.terraDark };
-  const mood = moisture !== null && s ? soilMood(moisture, s.ideal) : null;
+  const link = list.length === 0 && !error ? null : anyOnline ? { text: 'Jardin en ligne', color: colors.greenMid } : { text: 'Jardin hors ligne', color: colors.terraDark };
+  const mood = moisture === null ? null : soilMood(moisture, s?.ideal ?? DEFAULT_IDEAL);
+  const month = {
+    water: typeof s?.month.waterLiters === 'number' ? `≈ ${formatNumber(s.month.waterLiters, 'L')}` : UNAVAILABLE,
+    energy: typeof s?.month.energyKwh === 'number' ? formatNumber(s.month.energyKwh, 'kWh') : UNAVAILABLE,
+  };
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}>
@@ -70,16 +76,8 @@ export default function GardenScreen() {
       </View>
 
       <View style={styles.body}>
-        {(devices.loading || summary.loading) && !devices.data ? (
+        {!error && ((devices.loading && !devices.data) || (summary.loading && !summary.data)) ? (
           <LoadingState label="On regarde le jardin…" />
-        ) : devices.error || summary.error ? (
-          <ErrorState
-            error={devices.error ?? summary.error}
-            onRetry={() => {
-              devices.reload();
-              summary.reload();
-            }}
-          />
         ) : (
           <>
             <FadeIn>
@@ -91,16 +89,36 @@ export default function GardenScreen() {
                       <Txt style={type.eyebrow}>{soil?.zone ?? 'Potager'}</Txt>
                       <Txt style={styles.mood}>{mood.title}</Txt>
                       <Txt style={{ fontSize: 14 }}>{mood.text}</Txt>
+                      {soil && <Txt style={type.small}>Mesuré {relativeTime(soil.lastSeen)}</Txt>}
                     </View>
                   </>
                 ) : (
                   <View style={styles.soilText}>
-                    <Txt style={styles.mood}>Aucune sonde de sol</Txt>
-                    <Txt>Appairez une sonde d’humidité au terminal : elle apparaîtra ici toute seule.</Txt>
+                    <Txt style={type.eyebrow}>Humidité du sol</Txt>
+                    <Txt style={styles.mood}>{UNAVAILABLE}</Txt>
+                    <Txt>
+                      {!reachable
+                        ? 'Le jardin n’est pas joignable pour le moment.'
+                        : !soil
+                          ? 'Aucune sonde de sol : appairez-en une au terminal, elle apparaîtra ici toute seule.'
+                          : soil.online
+                            ? 'La sonde n’a pas encore envoyé de mesure.'
+                            : `La sonde ou le terminal ne répond plus (dernier message ${relativeTime(soil.lastSeen)}).`}
+                    </Txt>
                   </View>
                 )}
               </View>
             </FadeIn>
+
+            {Boolean(error) && (
+              <ErrorState
+                error={error}
+                onRetry={() => {
+                  devices.reload();
+                  summary.reload();
+                }}
+              />
+            )}
 
             {s && s.nextWatering.status !== 'none' && (
               <FadeIn delay={100}>
@@ -116,40 +134,42 @@ export default function GardenScreen() {
               </FadeIn>
             )}
 
-            <FadeIn delay={200} style={styles.tempRow}>
-              <TempTile label="Sol" value={soilTemp} tint={colors.greenPale} color={colors.greenMid} />
-              <TempTile label="Air" value={airTemp} tint={colors.terraPale} color={colors.terraDark} />
+            <FadeIn delay={200} style={styles.measures}>
+              <MeasureTile label="Température de l’air" value={numeric(air, 'temperature')} seen={air?.lastSeen} unit="°C" icon="thermo" tint={colors.terraPale} color={colors.terraDark} />
+              <MeasureTile label="Humidité de l’air" value={numeric(air, 'humidity')} seen={air?.lastSeen} unit="%" icon="drop" tint={colors.waterPale} color={colors.waterDark} />
+              {/* Toutes les sondes de sol ne mesurent pas la température. */}
+              {soil && has(soil, 'temperature') && (
+                <MeasureTile label="Température du sol" value={numeric(soil, 'temperature')} seen={soil.lastSeen} unit="°C" icon="thermo" tint={colors.greenPale} color={colors.greenMid} />
+              )}
             </FadeIn>
 
             <FadeIn delay={300}>
               {pump ? (
                 <PumpControl device={pump.device} capability={pump.capability} duration={duration} variant="hero" />
               ) : (
-                <EmptyState title="Aucune pompe" message="Branchez la pompe sur une prise connectée appairée au terminal." />
+                <EmptyState title={`Pompe : ${UNAVAILABLE}`} message={reachable ? 'Branchez la pompe sur une prise connectée appairée au terminal.' : 'Le jardin n’est pas joignable pour le moment.'} />
               )}
             </FadeIn>
 
-            {s && (
-              <FadeIn delay={400}>
+            <FadeIn delay={400}>
                 <Card style={{ gap: 12 }}>
                   <Txt style={type.strong}>Ce mois-ci</Txt>
                   <View style={styles.tempRow}>
                     <View style={styles.flex1}>
                       <Txt style={[styles.month, { color: colors.waterDark }]}>
-                        {s.month.waterLiters === null ? '—' : `≈ ${formatNumber(s.month.waterLiters, 'L')}`}
+                        {month.water}
                       </Txt>
                       <Txt style={type.small}>d’eau, estimée</Txt>
                     </View>
                     <View style={styles.flex1}>
                       <Txt style={[styles.month, { color: colors.greenMid }]}>
-                        {s.month.energyKwh === null ? '—' : formatNumber(s.month.energyKwh, 'kWh')}
+                        {month.energy}
                       </Txt>
                       <Txt style={type.small}>d’électricité, mesurée</Txt>
                     </View>
                   </View>
                 </Card>
-              </FadeIn>
-            )}
+            </FadeIn>
           </>
         )}
       </View>
@@ -157,16 +177,20 @@ export default function GardenScreen() {
   );
 }
 
-function TempTile({ label, value, tint, color }: { label: string; value: number | null; tint: string; color: string }) {
-  const text = value === null ? '—' : formatNumber(value, '°C');
+type MeasureProps = { label: string; value: number | null; seen?: string; unit: string; icon: IconKey; tint: string; color: string };
+
+function MeasureTile({ label, value, seen, unit, icon, tint, color }: MeasureProps) {
+  const text = value === null ? UNAVAILABLE : formatNumber(value, unit);
+  const when = value !== null && seen ? relativeTime(seen) : null;
   return (
-    <Card style={[styles.flex1, styles.tempTile]}>
+    <Card style={styles.tempTile}>
       <View style={[styles.tempIcon, { backgroundColor: tint }]}>
-        <Icon name="thermo" color={color} />
+        <Icon name={icon} color={color} />
       </View>
-      <View accessible accessibilityLabel={`Température ${label === 'Sol' ? 'du sol' : 'de l’air'} : ${text}`}>
-        <Txt style={styles.tempValue}>{text}</Txt>
+      <View style={styles.tileText} accessible accessibilityLabel={`${label} : ${text}${when ? `, mesuré ${when}` : ''}`}>
+        <Txt style={[styles.tempValue, value === null && styles.unavailable]}>{text}</Txt>
         <Txt style={type.small}>{label}</Txt>
+        {when && <Txt style={type.small}>{when}</Txt>}
       </View>
     </Card>
   );
@@ -200,7 +224,10 @@ const styles = StyleSheet.create({
   forecastText: { fontSize: 14, color: '#EAF3FA', marginTop: 4 },
   tempRow: { flexDirection: 'row', gap: 12 },
   flex1: { flex: 1, gap: 4 },
-  tempTile: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  measures: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tempTile: { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  tileText: { flex: 1 },
+  unavailable: { fontSize: 15, color: colors.textMuted },
   tempIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   tempValue: { fontFamily: fonts.heavy, fontSize: 21, color: colors.greenDarker },
   month: { fontFamily: fonts.title, fontSize: 26 },

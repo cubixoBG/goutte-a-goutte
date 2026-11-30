@@ -9,7 +9,7 @@ Prérequis : Node 20+ et l'application **Expo Go** à jour sur un téléphone An
 ```bash
 cd apps/mobile
 npm install
-cp .env.example .env.local   # facultatif : sans fichier, l'app démarre en mode démo
+cp .env.example .env.local   # puis renseigner EXPO_PUBLIC_API_URL (obligatoire)
 npx expo start
 ```
 
@@ -19,8 +19,8 @@ Scannez le QR code affiché avec Expo Go. Le téléphone et le PC doivent être 
 
 | `EXPO_PUBLIC_API_MODE` | Comportement |
 |---|---|
-| `mock` (défaut sans URL d'API) | Données fictives en mémoire, mesures qui varient, pompe confirmée après 1 s. Connexion : n'importe quel email valide + un mot de passe. Code terminal : format `GAG-XXXX-XXXX`. |
-| `live` | Appelle l'API définie dans `EXPO_PUBLIC_API_URL` selon le [contrat d'API](../../Docs/api-contrat.md). |
+| `mock` (à demander explicitement) | Données fictives en mémoire, mesures qui varient, pompe confirmée après 1 s. Connexion : n'importe quel email valide + un mot de passe. Code terminal : format `GAG-XXXX-XXXX`. |
+| `live` (défaut) | Uniquement de vraies données ; une valeur indisponible s'affiche « N/A ». Appelle l'API définie dans `EXPO_PUBLIC_API_URL` selon le [contrat d'API](../../Docs/api-contrat.md). |
 
 Les deux modes partagent la même interface (`src/api/client.ts`) : passer en live ne demande aucune modification du code.
 

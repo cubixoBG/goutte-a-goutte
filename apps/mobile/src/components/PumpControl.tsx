@@ -3,8 +3,8 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { Capability, Device } from '../api';
-import { formatNumber, isOn } from '../capabilities';
-import { numeric } from '../live/garden';
+import { formatNumber, UNAVAILABLE } from '../capabilities';
+import { isPumpOn, numeric } from '../live/garden';
 import { useCommand } from '../live/useCommand';
 import { colors, fonts, shadow } from '../theme';
 import { Button } from './Button';
@@ -16,7 +16,7 @@ type Props = { device: Device; capability: Capability; duration: number; variant
 
 export function PumpControl({ device, capability, duration, variant }: Props) {
   const { send, pending, error } = useCommand();
-  const on = isOn(capability, device.state[capability.name]);
+  const on = isPumpOn({ device, capability });
   const power = numeric(device, 'power');
   const powerText = power === null ? '' : ` · ${formatNumber(power, 'W')}`;
   const offline = !device.online;
@@ -26,7 +26,11 @@ export function PumpControl({ device, capability, duration, variant }: Props) {
 
   const feedback = (
     <>
-      {offline && <Txt style={[styles.note, variant === 'hero' && on && styles.noteLight]}>La prise est hors ligne : commande impossible.</Txt>}
+      {offline && (
+        <Txt style={styles.note}>
+          La prise est hors ligne : on ne sait pas si la pompe tourne. Vérifiez sur place et débranchez la pompe si besoin.
+        </Txt>
+      )}
       {error && (
         <Txt style={[styles.note, variant === 'hero' && on && styles.noteLight]} accessibilityRole="alert" accessibilityLiveRegion="assertive">
           {error}
@@ -39,7 +43,7 @@ export function PumpControl({ device, capability, duration, variant }: Props) {
     return (
       <View style={styles.cardActions}>
         <Txt style={styles.status} accessibilityLiveRegion="polite">
-          {on ? `Allumée${powerText}` : `Éteinte${powerText}`}
+          {offline ? `État : ${UNAVAILABLE}` : on ? `Allumée${powerText}` : `Éteinte${powerText}`}
         </Txt>
         <Button
           label={pending ? 'Envoi à la prise…' : on ? 'Arrêter la pompe' : `Arroser ${duration} min`}

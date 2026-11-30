@@ -14,7 +14,7 @@ export function StatusBanners({ realtime }: { realtime: RealtimeStatus }) {
   const offline = isConnected === false;
 
   let message: string | null = null;
-  if (offline) message = 'Hors ligne : les valeurs affichées peuvent dater.';
+  if (offline) message = 'Hors ligne : valeurs indisponibles (N/A).';
   else if (realtime === 'closed') message = 'Connexion temps réel perdue, reconnexion…';
 
   // Le conteneur réserve aussi la place de la barre d'état du téléphone.

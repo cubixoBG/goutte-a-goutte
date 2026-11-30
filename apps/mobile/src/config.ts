@@ -7,7 +7,8 @@ export type AppConfig =
 type Env = { apiUrl?: string; wsUrl?: string; mode?: string; dev: boolean };
 
 export function readConfig({ apiUrl, wsUrl, mode, dev }: Env): AppConfig {
-  const resolvedMode = mode ?? (apiUrl ? 'live' : 'mock');
+  // Vraies données par défaut : la démo doit être demandée explicitement.
+  const resolvedMode = mode ?? 'live';
   if (resolvedMode !== 'mock' && resolvedMode !== 'live') {
     return { ok: false, error: 'EXPO_PUBLIC_API_MODE doit valoir « mock » ou « live ».' };
   }

@@ -18,11 +18,10 @@ export function initialDevices(): Device[] {
       battery: 87,
       capabilities: [
         { name: 'soil_moisture', type: 'numeric', unit: '%', access: 'read', min: 0, max: 100 },
-        { name: 'temperature', type: 'numeric', unit: '°C', access: 'read' },
         battery,
         signal,
       ],
-      state: { soil_moisture: 28, temperature: 14, battery: 87, linkquality: 120 },
+      state: { soil_moisture: 28, battery: 87, linkquality: 120 },
     },
     {
       id: 'capteur-air',
@@ -70,7 +69,7 @@ export function initialRules(): Rule[] {
       enabled: true,
     },
     { id: 'r2', name: 'Sécurité de la pompe', description: 'Coupe la pompe et prévient si elle tourne à sec.', enabled: true },
-    { id: 'r3', name: 'Alerte gel', description: 'Prévient si le sol descend sous 2 °C.', enabled: false },
+    { id: 'r3', name: 'Alerte gel', description: 'Prévient si la température du sol (ou de l’air sans sonde de température) descend sous 2 °C.', enabled: false },
   ];
 }
 

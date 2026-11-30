@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { capabilityLabel, formatValue, primaryCapability } from '@/capabilities';
+import { capabilityLabel, deviceValue, primaryCapability, UNAVAILABLE } from '@/capabilities';
 import { DeviceTile } from '@/components/DeviceTile';
 import { Icon } from '@/components/Icon';
 import { Pill, Screen, ScreenTitle } from '@/components/Layout';
@@ -21,7 +21,7 @@ export default function SensorsScreen() {
   return (
     <Screen glow="#DDEBE0">
       <ScreenTitle eyebrow="Mon jardin" title="Capteurs" />
-      {devices.loading && !devices.data ? (
+      {devices.loading && !devices.data && !devices.error ? (
         <LoadingState />
       ) : devices.error && !devices.data ? (
         <ErrorState error={devices.error} onRetry={devices.reload} />
@@ -35,7 +35,7 @@ export default function SensorsScreen() {
           )}
           {list.map((device, i) => {
             const cap = primaryCapability(device);
-            const value = cap ? formatValue(cap, device.state[cap.name]) : '—';
+            const value = deviceValue(device, cap);
             const detail = device.zone ?? (cap ? capabilityLabel(cap.name) : 'Appareil');
             const status = device.online ? 'En ligne' : 'Hors ligne';
             return (
@@ -52,7 +52,7 @@ export default function SensorsScreen() {
                     <Txt style={type.small}>{detail}</Txt>
                   </View>
                   <View style={styles.right}>
-                    <Txt style={type.value}>{value}</Txt>
+                    <Txt style={value === UNAVAILABLE ? type.small : type.value}>{value}</Txt>
                     <Pill text={status} tone={device.online ? 'ok' : 'warn'} />
                   </View>
                 </Pressable>

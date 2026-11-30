@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { api, userMessage, type Rule } from '@/api';
-import { formatNumber, isOn } from '@/capabilities';
+import { formatNumber } from '@/capabilities';
 import { Icon } from '@/components/Icon';
 import { Card, Screen, ScreenTitle } from '@/components/Layout';
 import { FadeIn } from '@/components/motion';
@@ -12,7 +12,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { Toggle } from '@/components/Toggle';
 import { Txt, type } from '@/components/Txt';
 import { useQuery } from '@/hooks/useQuery';
-import { findPump } from '@/live/garden';
+import { findPump, isPumpOn } from '@/live/garden';
 import { useLiveData } from '@/live/LiveDataProvider';
 import { colors } from '@/theme';
 import { dayAndTime } from '@/utils/time';
@@ -22,9 +22,10 @@ const DURATIONS = [5, 10, 15].map((m) => ({ value: m, label: `${m} min` }));
 export default function WateringScreen() {
   const { devices, duration, setDuration } = useLiveData();
   const rules = useQuery(() => api.getRules(), []);
-  const history = useQuery(() => api.getWateringHistory(), []);
   const pump = findPump(devices.data ?? []);
-  const on = pump ? isOn(pump.capability, pump.device.state[pump.capability.name]) : false;
+  const on = isPumpOn(pump);
+  // Rechargé quand la pompe démarre ou s'arrête.
+  const history = useQuery(() => api.getWateringHistory(), [on]);
 
   return (
     <Screen glow="#D5E8DA">
@@ -38,7 +39,7 @@ export default function WateringScreen() {
             </View>
             <Txt style={[type.strong, { fontSize: 17, flex: 1 }]}>{pump?.device.name ?? 'Pompe du potager'}</Txt>
           </View>
-          {devices.loading && !devices.data ? (
+          {devices.loading && !devices.data && !devices.error ? (
             <LoadingState />
           ) : devices.error && !devices.data ? (
             <ErrorState error={devices.error} onRetry={devices.reload} />
@@ -48,7 +49,7 @@ export default function WateringScreen() {
               <PumpControl device={pump.device} capability={pump.capability} duration={duration} variant="card" />
             </>
           ) : (
-            <Txt>Aucune prise pilotable n’est appairée au terminal.</Txt>
+            <Txt>État : N/A. Aucune prise pilotable n’est appairée au terminal.</Txt>
           )}
         </Card>
       </FadeIn>
@@ -73,7 +74,7 @@ export default function WateringScreen() {
       <Txt style={[type.h2, styles.section]} accessibilityRole="header">
         Derniers arrosages
       </Txt>
-      {history.loading ? (
+      {history.loading && !history.data ? (
         <LoadingState />
       ) : history.error ? (
         <ErrorState error={history.error} onRetry={history.reload} />

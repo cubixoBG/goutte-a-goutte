@@ -125,7 +125,7 @@ export const mockClient: ApiClient = {
     };
     return {
       soilMoisture: read('soil_moisture'),
-      soilTemperature: db.devices.find((d) => 'soil_moisture' in d.state) ? read('temperature') : null,
+      soilTemperature: null, // la sonde de la démo ne mesure que l'humidité
       airTemperature: read('temperature', 'soil_moisture'),
       ideal: { min: 30, max: 45 },
       nextWatering: { status: 'postponed' as const, reason: 'Pluie prévue cette nuit (70 %). On économise l’eau.' },

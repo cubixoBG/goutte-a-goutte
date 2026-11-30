@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.log
+
+# Base SQLite (données réelles, jamais versionnées)
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Secrets : seul l'exemple est versionné
+.env*
+!.env.example

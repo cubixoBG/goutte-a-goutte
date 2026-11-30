@@ -60,20 +60,29 @@ export function isOn(cap: Capability, value: StateValue | undefined): boolean {
   return value === (cap.valueOn ?? true);
 }
 
+export const UNAVAILABLE = 'N/A';
+
 export function formatValue(cap: Capability, value: StateValue | undefined): string {
-  if (value === null || value === undefined) return '—';
+  if (value === null || value === undefined) return UNAVAILABLE;
   switch (cap.type) {
     case 'numeric':
       return typeof value === 'number' ? formatNumber(value, cap.unit) : String(value);
     case 'binary': {
       const [on, off] = BINARY_LABELS[cap.name] ?? ['Oui', 'Non'];
-      return isOn(cap, value) ? on : off;
+      // Zigbee2MQTT : contact = true veut dire « fermé », alors que son value_on vaut false.
+      return (cap.name === 'contact' ? value === true : isOn(cap, value)) ? on : off;
     }
     case 'enum':
       return humanize(String(value));
     default:
       return String(value);
   }
+}
+
+/** Valeur affichée d'un appareil : jamais une ancienne mesure présentée comme actuelle s'il est hors ligne. */
+export function deviceValue(device: Device, cap: Capability | undefined): string {
+  if (!cap || !device.online) return UNAVAILABLE;
+  return formatValue(cap, device.state[cap.name]);
 }
 
 export function isFeatured(cap: Capability): boolean {
