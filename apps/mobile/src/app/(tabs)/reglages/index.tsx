@@ -12,6 +12,7 @@ import { FadeIn } from '@/components/motion';
 import { ErrorState, LoadingState } from '@/components/States';
 import { Toggle } from '@/components/Toggle';
 import { Txt, type } from '@/components/Txt';
+import { UpdateCard } from '@/components/UpdateCard';
 import { useQuery } from '@/hooks/useQuery';
 import { useLiveData } from '@/live/LiveDataProvider';
 import { isPushEnabled, pushUnavailableInExpoGo, setPushEnabled } from '@/notifications/push';
@@ -62,6 +63,11 @@ export default function SettingsScreen() {
         Notifications
       </Txt>
       <NotificationsCard />
+
+      <Txt style={type.h2} accessibilityRole="header">
+        Mises à jour
+      </Txt>
+      <UpdateCard />
 
       <Txt style={type.h2} accessibilityRole="header">
         Compte

@@ -14,6 +14,7 @@
 | Saisies invalides | Email validé, code terminal `GAG-XXXX-XXXX` (regex + longueur max), nom de terminal limité | `src/api/schemas.ts`, écrans |
 | Commande de pompe en double | Bouton désactivé pendant l'envoi ; l'état « allumée » n'est affiché qu'après confirmation du serveur | `src/live/useCommand.ts` |
 | Action irréversible par erreur | Confirmation avant « Dissocier ce terminal » et « Se déconnecter » | `src/auth/confirm.ts`, Réglages |
+| Mise à jour à distance malveillante | Seul le compte Expo du projet peut en publier : double authentification à activer, jeton EAS jamais versionné. L'adresse du serveur de mises à jour et le canal sont fixés dans l'APK | Compte Expo, `eas.json`, ADR 0008 |
 | Jeton push orphelin | Supprimé côté API à la déconnexion | `src/notifications/push.ts` |
 
 Reste à la charge de l'API (hors app) : mots de passe hachés, contrôle des rôles sur chaque route, limitation des tentatives de connexion, durée de vie des jetons, MQTT non exposé sur Internet.

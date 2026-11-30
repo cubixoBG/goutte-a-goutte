@@ -26,13 +26,40 @@ Les deux modes partagent la même interface (`src/api/client.ts`) : passer en li
 
 ## Notifications push
 
-Expo Go ne gère plus les push sur Android : l'app le signale dans Réglages, sans erreur. Pour les tester, il faut un **development build** :
-
-```bash
-npx eas build --profile development --platform android   # ou : npx expo run:android (SDK Android requis)
-```
+Expo Go ne gère plus les push sur Android : l'app le signale dans Réglages, sans erreur. Pour les tester, il faut l'**APK** (section suivante) ou un build local (`npx expo run:android`, SDK Android requis).
 
 `eas init` ajoute le `projectId` nécessaire au jeton push dans `app.json`.
+
+## APK et mises à jour à distance
+
+L'app installée (APK) reçoit les mises à jour publiées avec EAS Update : elle les télécharge à l'ouverture et les applique au démarrage suivant, ou tout de suite depuis **Réglages › Mises à jour**. Sans effet dans Expo Go. Choix expliqués dans l'[ADR 0008](../../Docs/ADR/0008-mises-a-jour-a-distance.md).
+
+**L'API doit être en ligne en HTTPS** : en production, l'app refuse une adresse HTTP.
+
+Mise en place, une seule fois :
+
+```bash
+npx eas-cli@latest whoami             # vérifier le compte Expo
+npx eas-cli@latest init               # crée ou relie le projet sur ce compte
+npx eas-cli@latest update:configure   # ajoute l'adresse des mises à jour dans app.json
+npx eas-cli@latest env:set --environment preview --visibility plaintext --name EXPO_PUBLIC_API_MODE --value live
+npx eas-cli@latest env:set --environment preview --visibility plaintext --name EXPO_PUBLIC_API_URL --value https://ADRESSE-DE-L-API
+npx eas-cli@latest env:list preview   # vérifier l'adresse HTTPS
+npx eas-cli@latest build --profile preview --platform android
+```
+
+Après `update:configure`, vérifier que `runtimeVersion` vaut toujours `{ "policy": "appVersion" }` et que le canal `preview` est toujours dans `eas.json`. Installer ensuite l'APK avec le lien affiché à la fin du build.
+
+Publier une mise à jour (après `npm run typecheck`, `npm run lint` et `npm test`) :
+
+```bash
+npm run ota -- --message "Ce qui change"
+```
+
+| Changement | À faire |
+|---|---|
+| Écran, texte, couleur, image affichée dans l'app, logique JavaScript | `npm run ota` |
+| Module natif, version d'Expo, permission, icône ou nom de l'app | Augmenter `version` dans `app.json`, **puis** faire un nouvel APK |
 
 ## Scripts
 

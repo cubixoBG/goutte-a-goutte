@@ -3,6 +3,9 @@
     "name": "Goutte à Goutte",
     "slug": "goutte-a-goutte",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "gouttegoutte",
