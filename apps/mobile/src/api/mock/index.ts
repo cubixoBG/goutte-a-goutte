@@ -164,4 +164,8 @@ export const mockClient: ApiClient = {
     db.terminals = db.terminals.filter((t) => t.id !== id);
     db.devices = db.devices.filter((d) => d.terminalId !== id);
   },
+
+  // Page réservée aux admins : le compte simulé n'en est pas un, et les vraies règles sont dans l'API.
+  triggerDemo: () => Promise.reject(new ApiError('invalidRequest')),
+  clearDemo: () => Promise.reject(new ApiError('invalidRequest')),
 };

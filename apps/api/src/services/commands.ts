@@ -13,6 +13,9 @@ const lastCommandAt = new Map<string, number>(); // deviceId → date d'envoi
 /** Mode et durée prévus du prochain arrosage, appliqués quand la pompe confirme qu'elle est allumée. */
 export const pendingStarts = new Map<string, { mode: 'auto' | 'manual'; durationMin: number | null }>();
 
+/** Arrêts demandés et pas encore confirmés : appareil → date de la première demande (alerte « la pompe ne s'arrête pas »). */
+export const stopRequests = new Map<string, Date>();
+
 export function sendDeviceCommand(
   device: Device,
   ieee: string,
@@ -20,6 +23,11 @@ export function sendDeviceCommand(
   value: StateValue,
   start?: { mode: 'auto' | 'manual'; durationMin: number | null },
 ): string {
+  // Noté avant l'envoi : un arrêt qui ne peut pas partir doit aussi déclencher l'alerte.
+  if (start) stopRequests.delete(device.id);
+  else if (capability === 'state' && value === (device.capabilities.find((c) => c.name === 'state')?.valueOff ?? false)) {
+    if (!stopRequests.has(device.id)) stopRequests.set(device.id, new Date());
+  }
   const commandId = randomUUID();
   lastCommandAt.set(device.id, Date.now()); // même en cas d'échec : le moteur ne réessaie pas en boucle
   const sent = sendToTerminal(device.terminalId, { type: 'command', commandId, ieee, payload: { [capability]: value } });

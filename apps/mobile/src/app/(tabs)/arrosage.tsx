@@ -1,15 +1,14 @@
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { api, userMessage, type Rule } from '@/api';
+import { api } from '@/api';
 import { formatNumber } from '@/capabilities';
 import { Icon } from '@/components/Icon';
 import { Card, Screen, ScreenTitle } from '@/components/Layout';
 import { FadeIn } from '@/components/motion';
 import { PumpControl } from '@/components/PumpControl';
+import { RuleRow } from '@/components/RuleRow';
 import { Segmented } from '@/components/Segmented';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
-import { Toggle } from '@/components/Toggle';
 import { Txt, type } from '@/components/Txt';
 import { useQuery } from '@/hooks/useQuery';
 import { findPump, isPumpOn } from '@/live/garden';
@@ -22,6 +21,8 @@ const DURATIONS = [5, 10, 15].map((m) => ({ value: m, label: `${m} min` }));
 export default function WateringScreen() {
   const { devices, duration, setDuration } = useLiveData();
   const rules = useQuery(() => api.getRules(), []);
+  // Les alertes se règlent dans l'onglet Alertes.
+  const wateringRules = rules.data?.filter((r) => r.category === 'watering');
   const pump = findPump(devices.data ?? []);
   const on = isPumpOn(pump);
   // Rechargé quand la pompe démarre ou s'arrête.
@@ -61,10 +62,10 @@ export default function WateringScreen() {
         <LoadingState />
       ) : rules.error ? (
         <ErrorState error={rules.error} onRetry={rules.reload} />
-      ) : rules.data?.length === 0 ? (
+      ) : wateringRules?.length === 0 ? (
         <EmptyState title="Aucune règle" message="Les règles se créent depuis le back-office." />
       ) : (
-        rules.data?.map((rule, i) => (
+        wateringRules?.map((rule, i) => (
           <FadeIn key={rule.id} delay={80 * i}>
             <RuleRow rule={rule} onSaved={(saved) => rules.setData((list) => list?.map((r) => (r.id === saved.id ? saved : r)))} />
           </FadeIn>
@@ -106,43 +107,10 @@ export default function WateringScreen() {
   );
 }
 
-// Interrupteur de règle : on attend la réponse de l'API avant de changer l'affichage.
-function RuleRow({ rule, onSaved }: { rule: Rule; onSaved: (rule: Rule) => void }) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const toggle = async (enabled: boolean) => {
-    if (saving) return;
-    setSaving(true);
-    setError(null);
-    try {
-      onSaved(await api.setRuleEnabled(rule.id, enabled));
-    } catch (e) {
-      setError(userMessage(e));
-    } finally {
-      setSaving(false);
-    }
-  };
-  return (
-    <Card style={styles.rule}>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Txt style={type.strong}>{rule.name}</Txt>
-        <Txt style={type.small}>{rule.description}</Txt>
-        {error && (
-          <Txt style={{ color: colors.terraDark, fontSize: 14 }} accessibilityRole="alert">
-            {error}
-          </Txt>
-        )}
-      </View>
-      <Toggle value={rule.enabled} onChange={toggle} disabled={saving} label={`${rule.name}, ${rule.enabled ? 'activée' : 'désactivée'}`} />
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
   section: { marginTop: 6 },
   pumpHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   pumpIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  rule: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
   timelineRow: { flexDirection: 'row', gap: 14, paddingVertical: 10 },
   rail: { alignItems: 'center', paddingTop: 5 },
   dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.green, borderWidth: 3, borderColor: colors.greenSoft },

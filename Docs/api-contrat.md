@@ -74,8 +74,8 @@ Le jeton push est un `ExponentPushToken[...]` : l'API l'utilise pour envoyer les
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
 | GET | `/garden/summary` | – | `200 GardenSummary` |
-| GET | `/rules` | – | `200 { id, name, description, enabled }[]` |
-| PATCH | `/rules/:id` | `{ enabled: boolean }` | `200` règle mise à jour |
+| GET | `/rules` | – | `200 { id, name, description, enabled, category: 'watering' \| 'alert', params }[]` |
+| PATCH | `/rules/:id` | `{ enabled?: boolean, params?: Record<string, number> }` | `200` règle mise à jour · `403` `params` sans être admin · `400` seuil inconnu ou invalide |
 | GET | `/watering-history?limit=20` | – | `200 { id, startedAt, durationMin, mode: 'auto' \| 'manual', waterLiters: number \| null }[]` |
 | GET | `/alerts?limit=50` | – | `200 { id, kind: 'info' \| 'success' \| 'warning', title, message, createdAt }[]` |
 
@@ -97,7 +97,10 @@ type GardenSummary = {
 | GET | `/terminals` | – | `200 { id, name, online, lastHeartbeat, pendingEvents, deviceCount }[]` |
 | POST | `/terminals/claim` | `{ code, name }` | `201 Terminal` · `404`/`409` code inconnu ou déjà utilisé |
 | DELETE | `/terminals/:id` | – | `204` |
+| POST | `/terminals/:id/demo-alerts` | `DemoValues` (admin) | `202 { delaySeconds: 5, alerts: { kind, title, message }[] }` |
+| DELETE | `/terminals/:id/demo-alerts` | – (admin) | `204` |
 
+- `demo-alerts` (démonstration) : les valeurs passent dans les vraies règles d'alerte, sans attendre leurs durées. 5 s plus tard, les alertes (« Démo : … ») sont enregistrées, envoyées en temps réel et en push aux comptes qui voient le terminal. Les valeurs ne sont pas enregistrées comme mesures et n'atteignent ni le moteur d'arrosage ni la pompe. Une alerte désactivée ne se déclenche pas. `DELETE` n'efface que les alertes de démonstration. `DemoValues` : `airTemperature` (−30 à 60), `airHumidity`, `soilMoisture`, `battery` (0 à 100), et les booléens `sensorOffline`, `terminalOffline`, `pumpStuck`, `rainPostponed`, `wateringDone` ; tous sont obligatoires.
 - `code` : inscrit sous le boîtier, format `GAG-XXXX-XXXX` (majuscules et chiffres).
 - `name` : 1 à 40 caractères.
 
@@ -121,7 +124,8 @@ type GardenSummary = {
 ## Précisions de l'implémentation (`apps/api`)
 
 - Visibilité : un utilisateur `user` ne voit que les terminaux associés à son compte (et leurs appareils, alertes, arrosages) ; un `admin` voit tout. Un appareil d'un autre compte répond `404`.
-- `/rules` : les règles sont communes à l'installation ; tout utilisateur connecté peut les activer ou les désactiver. Identifiants : `smart_watering`, `pump_safety`, `frost_alert`.
+- `/rules` : les règles sont communes à l'installation ; tout utilisateur connecté peut les activer ou les désactiver. Seul un `admin` peut changer les seuils (`params`) ; la `description` est calculée à partir d'eux, sauf pour les règles sans seuil et `pump_safety`. Arrosage : `smart_watering`, `pump_safety`. Alertes : `frost_alert`, `heat_alert`, `humid_alert`, `dry_air_alert`, `soil_dry_alert`, `watering_done_alert`, `rain_postponed_alert`, `battery_alert`, `device_offline_alert`, `terminal_offline_alert`, `recovery_alert`. L'alerte « La pompe ne s'arrête pas » n'est pas réglable.
+- Un appareil désactivé (`npm run device:disable`) n'apparaît dans aucune route et ses mesures sont ignorées (comptées dans `unknown`).
 - `/terminals/claim` : le code n'est utilisable que tant que le terminal n'a pas de propriétaire (`409` ensuite). `DELETE /terminals/:id` dissocie le terminal (ses données restent) ; le même code permet de l'associer de nouveau.
 - `lastHeartbeat` vaut la date de création tant que le terminal n'a jamais envoyé de battement.
 - `/garden/summary` : `month.energyKwh` = différence du compteur `energy` de la pompe depuis le 1er du mois (`null` sans mesure) ; `month.waterLiters` = somme estimée (durée × débit).

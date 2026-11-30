@@ -4,11 +4,14 @@ import { randomUUID } from 'node:crypto';
 
 import type { Config } from '../config.ts';
 import { db, journal, now } from '../db.ts';
-import { evaluate, ruleParams, wateringDecision, type Action, type EngineInput, type RuleId } from '../rules/engine.ts';
+import { evaluate, MAX_PUMP_MIN, ruleParams, wateringDecision, type Action, type EngineInput, type RuleId } from '../rules/engine.ts';
 import type { Capability, Device } from '../schemas.ts';
+import type { AlertInput } from '../rules/alerts.ts';
+import { alertWateringDone, checkAlerts } from './alert-monitor.ts';
 import { createAlert } from './alerts.ts';
-import { commandPending, pendingStarts, sendDeviceCommand } from './commands.ts';
-import { broadcastTerminalStatus, devicesOfTerminal, findAirSensor, findPump, findSoilProbe, isOn, numeric } from './devices.ts';
+import { commandPending, pendingStarts, sendDeviceCommand, stopRequests } from './commands.ts';
+import { broadcastTerminalStatus, devicesOfTerminal, findPump, findSoilProbe, isOn, numeric } from './devices.ts';
+import { parseJson } from './json.ts';
 import { keepAlive } from './realtime.ts';
 import { rainNext12h } from './weather.ts';
 
@@ -27,18 +30,9 @@ const latest = (...dates: (string | Date | null | undefined)[]) => {
   return times.length ? new Date(Math.max(...times)) : null;
 };
 
-/** JSON modifiable à la main en base : illisible = undefined (la validation zod le refusera). */
-export function parseJson(text: string | undefined): unknown {
-  try {
-    return text === undefined ? undefined : JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
 /** Règles actives, avec leurs paramètres validés (une règle mal configurée en base est ignorée). */
 export function loadRules(): EngineInput['rules'] {
-  const rules: Record<RuleId, unknown> = { smart_watering: null, pump_safety: null, frost_alert: null };
+  const rules: Record<RuleId, unknown> = { smart_watering: null, pump_safety: null };
   for (const row of db.prepare('SELECT id, enabled, params FROM rules').all() as { id: RuleId; enabled: number; params: string }[]) {
     if (!row.enabled || !(row.id in ruleParams)) continue;
     const parsed = ruleParams[row.id].safeParse(parseJson(row.params));
@@ -59,18 +53,12 @@ export function createAutomation(config: Config) {
     const pump = findPump(devices);
     const run = pump && openRun(pump.device.id);
     const lastRun = db.prepare('SELECT MAX(started_at) AS at FROM waterings WHERE terminal_id = ?').get(terminalId) as { at: string | null };
-    const lastFrost = db
-      .prepare("SELECT MAX(created_at) AS at FROM alerts WHERE terminal_id = ? AND rule_id = 'frost_alert'")
-      .get(terminalId) as { at: string | null };
     const input: EngineInput = {
       now: new Date(),
       rules: loadRules(),
       soilMoisture: numeric(probe, 'soil_moisture'),
-      soilTemperature: numeric(probe, 'temperature'),
-      airTemperature: numeric(findAirSensor(devices), 'temperature'),
       rainMm,
       lastWateringAt: latest(lastRun.at, lastAutoAttempt.get(terminalId)),
-      lastFrostAlertAt: latest(lastFrost.at),
       pump: pump
         ? {
             online: pump.device.online,
@@ -118,6 +106,27 @@ export function createAutomation(config: Config) {
     apply(terminalId, evaluate(input), pump);
   }
 
+  /** Pompe encore allumée après un arrêt demandé, l'heure prévue ou la durée maximale. */
+  function pumpStuck(terminalId: string): AlertInput['pumpStuck'] {
+    const pump = findPump(devicesOfTerminal(terminalId));
+    // Dernier état connu, même si la prise est hors ligne : c'est justement le cas dangereux.
+    const state = pump?.device.state[pump.capability.name];
+    if (!pump || state === undefined || state === null) return { active: null };
+    if (!isOn(pump.capability, state)) return { active: false };
+    const run = openRun(pump.device.id);
+    const due = [stopRequests.get(pump.device.id)?.getTime()];
+    if (run) due.push(Date.parse(run.started_at) + MAX_PUMP_MIN * 60_000, run.planned_stop_at ? Date.parse(run.planned_stop_at) : undefined);
+    const past = due.filter((t) => t !== undefined && t <= Date.now()) as number[];
+    // Allumée sans retard connu (ex. demande perdue au redémarrage de l'API) : surtout ne pas annoncer un arrêt.
+    return past.length ? { active: true, since: new Date(Math.min(...past)) } : { active: null };
+  }
+
+  async function monitorTerminal(terminalId: string) {
+    const rainMm = await rain();
+    const decision = wateringDecision(buildInput(terminalId, rainMm).input);
+    checkAlerts(terminalId, { rainPostponed: decision.rain ? decision.reason : null, pumpStuck: pumpStuck(terminalId) });
+  }
+
   /** Décision affichée dans GET /garden/summary. */
   async function nextWatering(terminalId: string) {
     const rainMm = await rain();
@@ -131,6 +140,9 @@ export function createAutomation(config: Config) {
       if (device.id !== pump?.device.id) continue;
       const on = isOn(pump.capability, device.state[pump.capability.name]);
       const run = openRun(device.id);
+      const safety = loadRules().pump_safety;
+      // Arrêt confirmé, ou nouvel allumage : l'ancienne demande d'arrêt ne compte plus.
+      if (!on || !run) stopRequests.delete(device.id);
       if (on && !run) {
         const start = pendingStarts.get(device.id); // sinon : allumée à la main sur la prise
         pendingStarts.delete(device.id);
@@ -155,8 +167,11 @@ export function createAutomation(config: Config) {
           run.id,
         );
         journal('watering.end', `Arrosage terminé : ${minutes.toFixed(1)} min, ${liters} L estimés`, terminalId);
+        // Pompe à sec : rien n'a été arrosé, l'alerte « Pompe coupée » suffit. Un bref 0 W juste avant l'arrêt est normal.
+        const low = lowPowerSince.get(device.id);
+        if (!low || !safety || Date.now() - low.getTime() < safety.seconds * 1000) alertWateringDone(terminalId, ts, minutes, liters);
       }
-      const minPower = loadRules().pump_safety?.minPowerW;
+      const minPower = safety?.minPowerW;
       const power = device.state.power;
       if (on && minPower !== undefined && typeof power === 'number' && power < minPower) {
         if (!lowPowerSince.has(device.id)) lowPowerSince.set(device.id, new Date());
@@ -189,6 +204,10 @@ export function createAutomation(config: Config) {
     markOfflineTerminals();
     for (const { id } of db.prepare('SELECT id FROM terminals WHERE online = 1').all() as { id: string }[]) {
       await evaluateTerminal(id).catch((error: Error) => journal('rule.error', error.message, id));
+    }
+    // Les alertes concernent aussi les terminaux hors ligne.
+    for (const { id } of db.prepare('SELECT id FROM terminals').all() as { id: string }[]) {
+      await monitorTerminal(id).catch((error: Error) => journal('alert.error', error.message, id));
     }
   }
 

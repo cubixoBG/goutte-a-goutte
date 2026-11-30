@@ -46,7 +46,14 @@ export const terminalSchema = z.object({
   deviceCount: z.number(),
 });
 
-export const ruleSchema = z.object({ id: z.string(), name: z.string(), description: z.string(), enabled: z.boolean() });
+export const ruleSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  enabled: z.boolean(),
+  category: z.enum(['watering', 'alert']),
+  params: z.record(z.string(), z.number()), // seuils, modifiables par un admin
+});
 
 export const alertSchema = z.object({
   id: z.string(),

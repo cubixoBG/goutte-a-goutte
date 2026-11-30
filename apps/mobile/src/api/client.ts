@@ -5,6 +5,7 @@ import { request } from './http';
 import {
   alertSchema,
   commandResponseSchema,
+  demoResultSchema,
   deviceSchema,
   gardenSummarySchema,
   historySchema,
@@ -14,6 +15,8 @@ import {
   userSchema,
   wateringSchema,
   type Alert,
+  type DemoResult,
+  type DemoValues,
   type Device,
   type GardenSummary,
   type HistoryPoint,
@@ -43,6 +46,8 @@ export interface ApiClient {
   getTerminals(): Promise<Terminal[]>;
   claimTerminal(code: string, name: string): Promise<Terminal>;
   deleteTerminal(id: string): Promise<void>;
+  triggerDemo(terminalId: string, values: DemoValues): Promise<DemoResult>;
+  clearDemo(terminalId: string): Promise<void>;
 }
 
 export type RealtimeStatus = 'connecting' | 'open' | 'closed';
@@ -76,4 +81,6 @@ export const liveClient: ApiClient = {
   getTerminals: () => request('/terminals', z.array(terminalSchema)),
   claimTerminal: (code, name) => request('/terminals/claim', terminalSchema, { method: 'POST', body: { code, name } }),
   deleteTerminal: (id) => request(`/terminals/${enc(id)}`, null, { method: 'DELETE' }),
+  triggerDemo: (id, values) => request(`/terminals/${enc(id)}/demo-alerts`, demoResultSchema, { method: 'POST', body: values }),
+  clearDemo: (id) => request(`/terminals/${enc(id)}/demo-alerts`, null, { method: 'DELETE' }),
 };

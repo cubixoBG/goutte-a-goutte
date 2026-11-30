@@ -30,11 +30,7 @@ const devices: object[] = [
   device('03', 'Capteur d’air', 'SIM-AIR', [numeric('temperature', '°C'), numeric('humidity', '%', percent), battery]),
 ];
 // Appareil inconnu, ajouté par l'appairage (test de généricité du jury).
-// Comme dans Zigbee2MQTT, contact = true veut dire « fermé » alors que value_on vaut false.
-const newDevice = device('04', 'Porte de l’abri', 'SIM-PORTE', [
-  { type: 'binary', name: 'contact', property: 'contact', access: 1, value_on: false, value_off: true },
-  battery,
-]);
+const newDevice = device('04', 'Capteur de lumière', 'SIM-LUMIERE', [numeric('illuminance', 'lx'), battery]);
 
 const state = { on: false, dry: false, soil: 38, air: 19, humidity: 62, energy: 0.02, soilOnline: true, paired: false };
 const round = (v: number) => Math.round(v * 10) / 10;
@@ -62,7 +58,7 @@ const publishPlug = () =>
 const publishSensors = () => {
   if (state.soilOnline) publish('Sonde du potager', { soil_moisture: Math.round(state.soil), battery: 87, linkquality: 120 });
   publish('Capteur d’air', { temperature: round(state.air), humidity: round(state.humidity), battery: 64, linkquality: 96 });
-  if (state.paired) publish('Porte de l’abri', { contact: true, battery: 100, linkquality: 90 });
+  if (state.paired) publish('Capteur de lumière', { illuminance: 12000, battery: 100, linkquality: 90 });
 };
 const publishAvailability = () => publish('Sonde du potager/availability', { state: state.soilOnline ? 'online' : 'offline' }, true);
 
@@ -73,7 +69,7 @@ client.on('message', (topic, payload) => {
     devices.push(newDevice);
     publish('bridge/devices', devices, true);
     setTimeout(publishSensors, 2000);
-    console.log('Appairage : nouvel appareil « Porte de l’abri »');
+    console.log('Appairage : nouvel appareil « Capteur de lumière »');
     return;
   }
   const command = JSON.parse(payload.toString()) as { state?: unknown };

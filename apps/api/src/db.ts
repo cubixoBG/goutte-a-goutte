@@ -117,6 +117,31 @@ const migrations = [
   `,
   // Vrai matériel : une sonde hors de terre indique un sol sec. L'arrosage automatique doit être activé volontairement.
   `UPDATE rules SET enabled = 0 WHERE id = 'smart_watering';`,
+  // Alertes réglables, appareils désactivables, état des alertes (anti-répétition, survit à un redémarrage).
+  `
+  ALTER TABLE devices ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE rules ADD COLUMN category TEXT NOT NULL DEFAULT 'watering' CHECK (category IN ('watering', 'alert'));
+  UPDATE rules SET enabled = 1, category = 'alert', name = 'Risque de gel' WHERE id = 'frost_alert';
+  INSERT INTO rules (id, name, description, enabled, params, category) VALUES
+    ('heat_alert', 'Forte chaleur', '', 1, '{"above":35,"minutes":10}', 'alert'),
+    ('humid_alert', 'Air trop humide', '', 1, '{"above":85,"minutes":360}', 'alert'),
+    ('dry_air_alert', 'Air très sec', '', 1, '{"below":30,"minutes":120}', 'alert'),
+    ('soil_dry_alert', 'Sol trop sec', '', 1, '{"below":30,"minutes":30}', 'alert'),
+    ('watering_done_alert', 'Arrosage terminé', 'Durée et eau estimée, après chaque arrosage.', 1, '{}', 'alert'),
+    ('rain_postponed_alert', 'Arrosage reporté', 'Quand la pluie prévue fait attendre l’arrosage automatique.', 1, '{}', 'alert'),
+    ('battery_alert', 'Pile faible', '', 1, '{"below":20}', 'alert'),
+    ('device_offline_alert', 'Capteur déconnecté', '', 1, '{"minutes":1}', 'alert'),
+    ('terminal_offline_alert', 'Raspberry hors ligne', '', 1, '{"minutes":5}', 'alert'),
+    ('recovery_alert', 'Retour à la normale', 'Prévient quand un problème déjà signalé est résolu.', 1, '{}', 'alert');
+  CREATE TABLE alert_states (
+    terminal_id TEXT NOT NULL REFERENCES terminals(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    since TEXT,                          -- début de la condition en cours
+    raised_at TEXT,                      -- dernière alerte envoyée
+    open INTEGER NOT NULL,               -- 1 = signalée et pas encore résolue
+    PRIMARY KEY (terminal_id, key)
+  ) WITHOUT ROWID;
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true }) as number;

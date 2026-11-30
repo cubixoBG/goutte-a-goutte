@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import type { Config } from './config.ts';
 import { registerAccountRoutes } from './routes/account.ts';
+import { registerDemoRoutes } from './routes/demo.ts';
 import { registerDeviceRoutes } from './routes/devices.ts';
 import { registerGardenRoutes } from './routes/garden.ts';
 import { registerRealtimeRoute } from './routes/realtime.ts';
@@ -116,6 +117,7 @@ export async function buildApp(config: Config): Promise<{ app: App; automation: 
   registerGardenRoutes(app, automation);
   registerTerminalRoutes(app);
   registerTerminalApiRoutes(app, automation);
+  registerDemoRoutes(app);
   registerRealtimeRoute(app);
 
   return { app, automation };

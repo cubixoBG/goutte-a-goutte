@@ -8,10 +8,17 @@ import { broadcast } from './realtime.ts';
 
 const DEDUP_MINUTES = 10;
 
-export function createAlert(terminalId: string, ruleId: string | null, kind: Alert['kind'], title: string, message: string) {
+export function createAlert(
+  terminalId: string,
+  ruleId: string | null,
+  kind: Alert['kind'],
+  title: string,
+  message: string,
+  { dedupe = true } = {}, // false : démonstration, qu'on doit pouvoir rejouer tout de suite
+) {
   // Anti-spam : une commande non confirmée est renvoyée, mais l'alerte ne part qu'une fois.
   const since = new Date(Date.now() - DEDUP_MINUTES * 60_000).toISOString();
-  if (db.prepare('SELECT 1 FROM alerts WHERE terminal_id = ? AND title = ? AND created_at > ?').get(terminalId, title, since)) return;
+  if (dedupe && db.prepare('SELECT 1 FROM alerts WHERE terminal_id = ? AND title = ? AND created_at > ?').get(terminalId, title, since)) return;
 
   const alert: Alert = { id: randomUUID(), kind, title, message, createdAt: now() };
   db.prepare('INSERT INTO alerts (id, terminal_id, rule_id, kind, title, message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(

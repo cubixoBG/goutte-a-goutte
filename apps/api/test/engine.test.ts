@@ -13,14 +13,10 @@ function input(over: Partial<Omit<EngineInput, 'pump'>> = {}, pump: Partial<Pump
     rules: {
       smart_watering: { moistureBelow: 30, stopAbove: 45, durationMin: 10, minHoursBetween: 24, rainMm: 1 },
       pump_safety: { minPowerW: 2, seconds: 30 },
-      frost_alert: { temperatureBelow: 2 },
     },
     soilMoisture: 25,
-    soilTemperature: 12,
-    airTemperature: 15,
     rainMm: 0,
     lastWateringAt: minutesAgo(48 * 60),
-    lastFrostAlertAt: null,
     pump: pump && { online: true, on: false, power: 0, lowPowerSince: null, commandPending: false, run: null, ...pump },
     ...over,
   };
@@ -80,9 +76,10 @@ describe('arrosage intelligent', () => {
     expect(pumpActions(input({ soilMoisture: null }))).toEqual([]);
   });
 
-  it('alerte gel sur la température de l’air si le sol n’en donne pas', () => {
-    const [alert] = evaluate(input({ soilTemperature: null, airTemperature: 1, soilMoisture: 50 }));
-    expect(alert).toMatchObject({ type: 'alert', ruleId: 'frost_alert', message: expect.stringContaining('L’air') });
+  it('signale un report dû à la pluie, et seulement celui-là', () => {
+    expect(wateringDecision(input({ rainMm: 4 })).rain).toBe(true);
+    expect(wateringDecision(input({ rainMm: 4, soilMoisture: 50 })).rain).toBeUndefined();
+    expect(wateringDecision(input({ lastWateringAt: minutesAgo(60) })).rain).toBeUndefined();
   });
 
   it('arrêt anticipé d’un arrosage auto quand le sol atteint 45 %', () => {
@@ -123,22 +120,6 @@ describe('sécurité de la pompe', () => {
     const i = input({}, { on: true, power: 0.5, lowPowerSince: minutesAgo(5), run });
     i.rules.pump_safety = null;
     expect(pumpActions(i)).toEqual([]);
-  });
-});
-
-describe('alerte gel', () => {
-  it('alerte sous 2 °C', () => {
-    const actions = evaluate(input({ soilTemperature: 1.5, soilMoisture: 50 }));
-    expect(actions).toEqual([expect.objectContaining({ type: 'alert', ruleId: 'frost_alert', kind: 'warning' })]);
-  });
-
-  it('une seule fois par nuit', () => {
-    expect(evaluate(input({ soilTemperature: 1, soilMoisture: 50, lastFrostAlertAt: minutesAgo(6 * 60) }))).toEqual([]);
-    expect(evaluate(input({ soilTemperature: 1, soilMoisture: 50, lastFrostAlertAt: minutesAgo(13 * 60) }))).toHaveLength(1);
-  });
-
-  it('pas d’alerte à 2 °C pile', () => {
-    expect(evaluate(input({ soilTemperature: 2, soilMoisture: 50 }))).toEqual([]);
   });
 });
 

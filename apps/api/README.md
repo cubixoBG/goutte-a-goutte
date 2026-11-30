@@ -29,6 +29,7 @@ npm run dev                   # http://localhost:3000, documentation sur http://
 | `npm test` | Tests vitest (moteur de règles, entrées du terminal, auth, droits, temps réel) |
 | `npm run typecheck` | Vérification TypeScript |
 | `npm run user:create` / `npm run terminal:create` | Création d'un compte / d'un terminal |
+| `npm run device:disable` | Liste les appareils ; `-- --ieee 0x…` en désactive un (ajouter `--enable` pour le réactiver). **Jamais la prise de la pompe** : l'API ne ferait plus ses arrêts automatiques |
 
 ## Variables d'environnement
 
@@ -54,13 +55,31 @@ test/                  engine.test.ts, api.test.ts
 
 ## Règles automatiques
 
-Stockées dans la table `rules` (activables depuis l'app, seuils modifiables en JSON dans la colonne `params` sans redéployer) :
+Stockées dans la table `rules` (activables depuis l'app, seuils modifiables sans redéployer par un admin : `PATCH /rules/:id` avec `{ "params": { … } }`, par exemple depuis `/docs`) :
 
 1. **Arrosage intelligent** : humidité du sol < 30 %, pas de pluie prévue sous 12 h (≥ 1 mm, Open-Meteo, cache 30 min), pas d'arrosage depuis 24 h → pompe 10 min ; arrêt anticipé à 45 %. Météo injoignable → « pas de pluie connue » (journalisé).
 2. **Sécurité de la pompe** : pompe allumée mais puissance < 2 W pendant 30 s → coupure + alerte.
-3. **Alerte gel** : sol < 2 °C → alerte, une fois par nuit (12 h).
 
 Toujours actif : un arrosage ne dépasse jamais **15 min** (ADR 0002). L'arrêt d'un arrosage programmé (`durationMin`) est fait par l'API, vérifié toutes les 5 s. Chaque déclenchement crée une alerte, envoie une notification Expo Push et alimente l'historique d'arrosage (eau = durée × `PUMP_FLOW_L_PER_MIN`).
+
+## Alertes
+
+Calculées toutes les 5 s dans `src/rules/alerts.ts` (fonctions pures), état gardé dans la table `alert_states` (ADR 0009). Elles s'activent ou se désactivent dans l'app (Alertes → Choisir). Valeurs par défaut :
+
+| Alerte | Condition |
+|---|---|
+| Risque de gel | sol (sinon air) < 2 °C ; au plus toutes les 12 h |
+| Forte chaleur | air > 35 °C pendant 10 min |
+| Air trop humide / très sec | > 85 % pendant 6 h / < 30 % pendant 2 h |
+| Sol trop sec | < 30 % pendant 30 min, rappel toutes les 24 h ; ne démarre jamais la pompe |
+| Arrosage terminé / reporté | fin confirmée par la prise / pluie prévue (au plus toutes les 12 h) |
+| Pile faible | < 20 % ou `battery_low`, une fois par jour et par capteur |
+| Capteur déconnecté | 1 min après le signalement par Zigbee2MQTT (option `availability` nécessaire) |
+| Raspberry hors ligne | pas de signal, ou Zigbee2MQTT arrêté, pendant 5 min (l'API doit rester allumée) |
+| Retour à la normale | problème déjà signalé et résolu : gel, chaleur, humidité, sol, capteur, Raspberry (pas les piles) |
+| La pompe ne s'arrête pas | arrêt demandé ou prévu, mais toujours allumée 1 min après ; rappel toutes les 11 min ; **toujours active** |
+
+Pour la température et l'humidité, une mesure de plus de 3 h ou un capteur hors ligne compte comme « inconnu » : ni alerte, ni retour à la normale.
 
 ## Déploiement (tout hébergeur Node.js)
 

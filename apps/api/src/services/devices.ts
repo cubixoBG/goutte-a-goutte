@@ -21,7 +21,8 @@ type DeviceRow = {
   z2m_online: number | null;
 };
 
-const SELECT = 'SELECT d.*, t.online AS terminal_online, t.z2m_online FROM devices d JOIN terminals t ON t.id = d.terminal_id';
+// Les appareils désactivés (npm run device:disable) sont exclus partout : app, règles, alertes et enregistrement des mesures.
+const SELECT = 'SELECT d.*, t.online AS terminal_online, t.z2m_online FROM devices d JOIN terminals t ON t.id = d.terminal_id AND d.disabled = 0';
 
 export function toDevice(row: DeviceRow): Device {
   const state = JSON.parse(row.state) as DeviceState;

@@ -68,6 +68,7 @@ export const ruleSchema = z.object({
   name: z.string(),
   description: z.string(),
   enabled: z.boolean(),
+  category: z.enum(['watering', 'alert']),
 });
 
 export const wateringSchema = z.object({
@@ -108,6 +109,15 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('alert'), alert: alertSchema }),
   z.object({ type: z.literal('command.result'), commandId: z.string(), ok: z.boolean(), error: z.string().optional() }),
 ]);
+
+// Démonstration (admin) : valeurs fictives envoyées à l'API, alertes prévues en réponse.
+export type DemoValues = Record<'airTemperature' | 'airHumidity' | 'soilMoisture' | 'battery', number> &
+  Record<'sensorOffline' | 'terminalOffline' | 'pumpStuck' | 'rainPostponed' | 'wateringDone', boolean>;
+export const demoResultSchema = z.object({
+  delaySeconds: z.number().positive(),
+  alerts: z.array(alertSchema.pick({ kind: true, title: true, message: true })),
+});
+export type DemoResult = z.infer<typeof demoResultSchema>;
 
 // Formulaires
 export const TERMINAL_CODE = /^GAG-[A-Z0-9]{4}-[A-Z0-9]{4}$/;

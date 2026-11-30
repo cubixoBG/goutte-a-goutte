@@ -16,7 +16,6 @@ export const ruleParams = {
     rainMm: z.number().min(0),
   }),
   pump_safety: z.object({ minPowerW: z.number(), seconds: z.number().positive() }),
-  frost_alert: z.object({ temperatureBelow: z.number() }),
 };
 export type RuleId = keyof typeof ruleParams;
 type Params<K extends RuleId> = z.infer<(typeof ruleParams)[K]>;
@@ -26,12 +25,9 @@ export type EngineInput = {
   /** null = règle désactivée */
   rules: { [K in RuleId]: Params<K> | null };
   soilMoisture: number | null;
-  soilTemperature: number | null;
-  airTemperature: number | null;
   /** Pluie prévue sur 12 h en mm ; null = météo inconnue */
   rainMm: number | null;
   lastWateringAt: Date | null;
-  lastFrostAlertAt: Date | null;
   pump: null | {
     online: boolean;
     on: boolean;
@@ -48,7 +44,13 @@ export type Action =
   | { type: 'pump'; on: boolean; durationMin?: number }
   | { type: 'alert'; ruleId: RuleId | null; kind: 'info' | 'success' | 'warning'; title: string; message: string };
 
-export type WateringDecision = { status: 'scheduled' | 'postponed' | 'none'; reason: string; water: boolean };
+export type WateringDecision = {
+  status: 'scheduled' | 'postponed' | 'none';
+  reason: string;
+  water: boolean;
+  /** Vrai si seule la pluie prévue empêche l'arrosage */
+  rain?: boolean;
+};
 
 const hoursSince = (date: Date, now: Date) => (now.getTime() - date.getTime()) / 3_600_000;
 const fmt = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
@@ -69,7 +71,7 @@ export function wateringDecision(input: EngineInput): WateringDecision {
     return wait('postponed', `Déjà arrosé il y a moins de ${rule.minHoursBetween} h.`);
   }
   if (rainMm !== null && rainMm >= rule.rainMm) {
-    return wait('postponed', `Pluie prévue dans les 12 h (${fmt(rainMm)} mm) : on économise l’eau.`);
+    return { ...wait('postponed', `Pluie prévue dans les 12 h (${fmt(rainMm)} mm) : on économise l’eau.`), rain: true };
   }
   const weather = rainMm === null ? 'météo indisponible' : 'pas de pluie prévue';
   return { status: 'scheduled', reason: `Sol à ${fmt(soil)} %, ${weather} : arrosage de ${rule.durationMin} min.`, water: true };
@@ -113,14 +115,6 @@ function stopReason(input: EngineInput, pump: NonNullable<EngineInput['pump']>):
 export function evaluate(input: EngineInput): Action[] {
   const actions: Action[] = [];
   const { pump, rules } = input;
-
-  // Alerte gel : au plus une fois par nuit (12 h).
-  const frost = rules.frost_alert;
-  // Sans sonde de température dans le sol, on surveille l'air.
-  const t = input.soilTemperature ?? input.airTemperature;
-  if (frost && t !== null && t < frost.temperatureBelow && !(input.lastFrostAlertAt && hoursSince(input.lastFrostAlertAt, input.now) < 12)) {
-    actions.push({ type: 'alert', ruleId: 'frost_alert', kind: 'warning', title: 'Risque de gel', message: `${input.soilTemperature === null ? 'L’air' : 'Le sol'} est à ${fmt(t)} °C : protégez les semis.` });
-  }
 
   if (!pump || pump.commandPending) return actions;
 

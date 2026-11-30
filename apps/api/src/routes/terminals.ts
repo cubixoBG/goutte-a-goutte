@@ -14,7 +14,7 @@ const claimBody = z.object({
 const tags = ['terminaux'];
 
 const SELECT = `SELECT t.id, t.name, t.online, COALESCE(t.last_heartbeat, t.created_at) AS lastHeartbeat, t.pending_events AS pendingEvents,
-  (SELECT COUNT(*) FROM devices d WHERE d.terminal_id = t.id) AS deviceCount FROM terminals t`;
+  (SELECT COUNT(*) FROM devices d WHERE d.terminal_id = t.id AND d.disabled = 0) AS deviceCount FROM terminals t`;
 type Row = { id: string; name: string; online: number; lastHeartbeat: string; pendingEvents: number; deviceCount: number };
 const toTerminal = (r: Row) => ({ ...r, online: r.online === 1 });
 

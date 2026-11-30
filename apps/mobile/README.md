@@ -26,7 +26,9 @@ Les deux modes partagent la même interface (`src/api/client.ts`) : passer en li
 
 ## Notifications push
 
-Expo Go ne gère plus les push sur Android : l'app le signale dans Réglages, sans erreur. Pour les tester, il faut l'**APK** (section suivante) ou un build local (`npx expo run:android`, SDK Android requis).
+**Réglages › Démonstration › Tester les alertes** (admin) : des valeurs fictives passent dans les vraies règles d'alerte de l'API. Après environ 5 s, l'alerte arrive dans l'app et le téléphone affiche une notification, **même dans Expo Go**, car il la programme lui-même (Android peut la retarder un peu). Ces valeurs ne sont pas enregistrées comme mesures et ne peuvent pas démarrer la pompe.
+
+Expo Go ne reçoit plus les push envoyées par un serveur sur Android : l'app le signale dans Réglages, sans erreur. Pour les tester, il faut l'**APK** (section suivante) ou un build local (`npx expo run:android`, SDK Android requis).
 
 `eas init` ajoute le `projectId` nécessaire au jeton push dans `app.json`.
 

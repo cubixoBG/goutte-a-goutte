@@ -69,6 +69,15 @@ export default function SettingsScreen() {
       </Txt>
       <UpdateCard />
 
+      {user?.role === 'admin' && (
+        <>
+          <Txt style={type.h2} accessibilityRole="header">
+            Démonstration
+          </Txt>
+          <Button label="Tester les alertes" variant="outline" onPress={() => router.push('/reglages/demo')} />
+        </>
+      )}
+
       <Txt style={type.h2} accessibilityRole="header">
         Compte
       </Txt>

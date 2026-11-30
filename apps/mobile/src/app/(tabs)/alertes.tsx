@@ -1,10 +1,13 @@
-import { useEffect } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { api, realtime, type Alert } from '@/api';
 import { Icon, type IconKey } from '@/components/Icon';
 import { Card, Screen, ScreenTitle } from '@/components/Layout';
 import { FadeIn } from '@/components/motion';
+import { RuleRow } from '@/components/RuleRow';
+import { Segmented } from '@/components/Segmented';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { Txt, type } from '@/components/Txt';
 import { useQuery } from '@/hooks/useQuery';
@@ -17,7 +20,14 @@ const KINDS: Record<Alert['kind'], { icon: IconKey; bg: string; fg: string }> = 
   warning: { icon: 'bell', bg: colors.terraPale, fg: colors.terraDark },
 };
 
+type AlertView = 'feed' | 'settings';
+const VIEWS: { value: AlertView; label: string }[] = [
+  { value: 'feed', label: 'Dernières alertes' },
+  { value: 'settings', label: 'Choisir' },
+];
+
 export default function AlertsScreen() {
+  const [view, setView] = useState<AlertView>('feed');
   const alerts = useQuery(() => api.getAlerts(), []);
   const { setData } = alerts;
 
@@ -30,10 +40,23 @@ export default function AlertsScreen() {
     [setData],
   );
 
+  // Au retour sur l'onglet : rattrape les alertes manquées pendant une coupure et retire celles de démo effacées.
+  useFocusEffect(
+    useCallback(() => {
+      api.getAlerts().then(
+        (list) => setData(() => list),
+        () => {}, // la liste déjà affichée reste en place
+      );
+    }, [setData]),
+  );
+
   return (
     <Screen glow="#F3E4D8">
       <ScreenTitle eyebrow="Fil d’actualité" title="Alertes" eyebrowColor={colors.terraDark} />
-      {alerts.loading ? (
+      <Segmented label="Affichage" options={VIEWS} value={view} onChange={setView} />
+      {view === 'settings' ? (
+        <AlertSettings />
+      ) : alerts.loading ? (
         <LoadingState />
       ) : alerts.error ? (
         <ErrorState error={alerts.error} onRetry={alerts.reload} />
@@ -62,6 +85,23 @@ export default function AlertsScreen() {
         })
       )}
     </Screen>
+  );
+}
+
+// Chargé à l'ouverture seulement : les choix affichés sont toujours ceux de l'API.
+function AlertSettings() {
+  const rules = useQuery(() => api.getRules(), []);
+  if (rules.loading) return <LoadingState />;
+  if (rules.error) return <ErrorState error={rules.error} onRetry={rules.reload} />;
+  return (
+    <>
+      {rules.data
+        ?.filter((r) => r.category === 'alert')
+        .map((rule) => (
+          <RuleRow key={rule.id} rule={rule} onSaved={(saved) => rules.setData((list) => list?.map((r) => (r.id === saved.id ? saved : r)))} />
+        ))}
+      <Txt style={type.small}>L’alerte « La pompe ne s’arrête pas » reste toujours active, par sécurité.</Txt>
+    </>
   );
 }
 

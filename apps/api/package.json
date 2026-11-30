@@ -13,7 +13,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "terminal:create": "node --env-file-if-exists=.env src/cli/terminal-create.ts",
-    "user:create": "node --env-file-if-exists=.env src/cli/user-create.ts"
+    "user:create": "node --env-file-if-exists=.env src/cli/user-create.ts",
+    "device:disable": "node --env-file-if-exists=.env src/cli/device-disable.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.1",

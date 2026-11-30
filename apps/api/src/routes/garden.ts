@@ -4,8 +4,9 @@ import { z } from 'zod';
 import type { App } from '../app.ts';
 import { authenticate, httpError } from '../auth.ts';
 import { db } from '../db.ts';
+import { allParams, describeRule } from '../rules/alerts.ts';
 import { ruleParams } from '../rules/engine.ts';
-import { parseJson } from '../services/automation.ts';
+import { parseJson } from '../services/json.ts';
 import { alertSchema, idParams, limitQuery, ruleSchema } from '../schemas.ts';
 import type { Automation } from '../services/automation.ts';
 import { findAirSensor, findPump, findSoilProbe, numeric, visibleDevices } from '../services/devices.ts';
@@ -30,8 +31,16 @@ const wateringSchema = z.object({
   waterLiters: z.number().nullable(),
 });
 
-type RuleRow = { id: string; name: string; description: string; enabled: number };
-const toRule = (r: RuleRow) => ({ id: r.id, name: r.name, description: r.description, enabled: r.enabled === 1 });
+type RuleRow = { id: string; name: string; description: string; enabled: number; params: string; category: 'watering' | 'alert' };
+const RULE_COLUMNS = 'id, name, description, enabled, params, category';
+const ruleValues = z.record(z.string(), z.number()).catch({}); // seuils illisibles en base : aucun
+function toRule(r: RuleRow) {
+  const params = ruleValues.parse(parseJson(r.params));
+  return { id: r.id, name: r.name, description: describeRule(r.id, params, r.description), enabled: r.enabled === 1, category: r.category, params };
+}
+const ruleBody = z
+  .object({ enabled: z.boolean().optional(), params: z.record(z.string().max(40), z.number()).optional() })
+  .refine((b) => b.enabled !== undefined || b.params !== undefined);
 
 /** Énergie du mois = compteur `energy` (kWh cumulés) en fin de période − en début de période. */
 function monthEnergy(deviceId: string, since: string): number | null {
@@ -75,19 +84,31 @@ export function registerGardenRoutes(app: App, automation: Automation) {
   });
 
   app.get('/rules', { schema: { tags, summary: 'Règles automatiques', response: { 200: z.array(ruleSchema) } }, preHandler: auth }, async () =>
-    (db.prepare('SELECT id, name, description, enabled FROM rules ORDER BY rowid').all() as RuleRow[]).map(toRule),
+    (db.prepare(`SELECT ${RULE_COLUMNS} FROM rules ORDER BY rowid`).all() as RuleRow[]).map(toRule),
   );
 
   app.patch(
     '/rules/:id',
     {
-      schema: { tags, summary: 'Active / désactive une règle', params: idParams, body: z.object({ enabled: z.boolean() }), response: { 200: ruleSchema } },
+      schema: { tags, summary: 'Active / désactive une règle ou une alerte ; seuils (params) : admin uniquement', params: idParams, body: ruleBody, response: { 200: ruleSchema } },
       preHandler: auth,
     },
     async (request) => {
-      const { changes } = db.prepare('UPDATE rules SET enabled = ? WHERE id = ?').run(Number(request.body.enabled), request.params.id);
-      if (!changes) throw httpError(404);
-      return toRule(db.prepare('SELECT id, name, description, enabled FROM rules WHERE id = ?').get(request.params.id) as RuleRow);
+      const read = () => db.prepare(`SELECT ${RULE_COLUMNS} FROM rules WHERE id = ?`).get(request.params.id) as RuleRow | undefined;
+      const rule = read();
+      if (!rule || !(rule.id in allParams)) throw httpError(404);
+      const { enabled = rule.enabled === 1, params } = request.body;
+      let json = rule.params;
+      if (params) {
+        if (request.user.role !== 'admin') throw httpError(403);
+        // Seuls les seuils connus de cette règle sont acceptés, avec des valeurs valides.
+        const schema: z.ZodObject = allParams[rule.id as keyof typeof allParams];
+        const parsed = schema.strict().safeParse({ ...ruleValues.parse(parseJson(rule.params)), ...params });
+        if (!parsed.success) throw httpError(400);
+        json = JSON.stringify(parsed.data);
+      }
+      db.prepare('UPDATE rules SET enabled = ?, params = ? WHERE id = ?').run(Number(enabled), json, rule.id);
+      return toRule(read()!);
     },
   );
 

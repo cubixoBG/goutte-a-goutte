@@ -2,13 +2,14 @@
 // Base SQLite en mémoire (vitest.config.ts), aucun réseau.
 import { randomUUID } from 'node:crypto';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { buildApp, type App } from '../src/app.ts';
 import { hashPassword, sha256, verifyPassword } from '../src/auth.ts';
 import { loadConfig } from '../src/config.ts';
 import { db, now } from '../src/db.ts';
 import { eventsBody } from '../src/schemas.ts';
+import { checkAlerts } from '../src/services/alert-monitor.ts';
 
 let app: App;
 const KEY = 'cle-de-test-suffisamment-longue-0123456789';
@@ -182,6 +183,107 @@ describe('droits d’accès', () => {
     await beat({ z2mOnline: false });
     expect(await read()).toEqual({ online: false, soil: null });
     await beat({});
+  });
+
+  it('règles : tout le monde active ou désactive, seul un admin change les seuils (validés)', async () => {
+    await createUser('admin@exemple.fr', 'admin');
+    const user = await login('jardinier@exemple.fr');
+    const admin = await login('admin@exemple.fr');
+    const patch = (headers: object, payload: object, id = 'heat_alert') =>
+      app.inject({ method: 'PATCH', url: `/rules/${id}`, headers: headers as Record<string, string>, payload });
+
+    expect((await patch(user, { enabled: false })).json()).toMatchObject({ id: 'heat_alert', enabled: false, category: 'alert' });
+    expect((await patch(user, { params: { above: 10 } })).statusCode).toBe(403);
+    expect((await patch(admin, { params: { above: 'chaud' } })).statusCode).toBe(400);
+    expect((await patch(admin, { params: { minutes: -1 } })).statusCode).toBe(400);
+    expect((await patch(admin, { params: { inconnu: 1 } })).statusCode).toBe(400);
+    expect((await patch(admin, {})).statusCode).toBe(400);
+    expect((await patch(admin, { enabled: true }, 'inexistante')).statusCode).toBe(404);
+    expect((await patch(admin, { enabled: true, params: { above: 30 } })).json()).toMatchObject({
+      enabled: true,
+      params: { above: 30, minutes: 10 },
+      description: 'Air à plus de 30 °C pendant 10 min.',
+    });
+  });
+
+  it('alerte enregistrée une seule fois, état gardé en base, retour à la normale seulement si confirmé', () => {
+    const titles = () =>
+      (db.prepare("SELECT title FROM alerts WHERE terminal_id = ? AND title LIKE '%ompe%' ORDER BY created_at, rowid").all(terminalId) as { title: string }[]).map((a) => a.title);
+    const check = (pumpStuck: { active: boolean | null; since?: Date }) => checkAlerts(terminalId, { rainPostponed: null, pumpStuck });
+
+    const stuck = { active: true, since: new Date(Date.now() - 120_000) };
+    check(stuck);
+    check(stuck);
+    expect(titles()).toEqual(['La pompe ne s’arrête pas']);
+    expect(db.prepare("SELECT open FROM alert_states WHERE terminal_id = ? AND key = 'pump_stop'").get(terminalId)).toEqual({ open: 1 });
+    check({ active: null });
+    expect(titles()).toHaveLength(1);
+    check({ active: false });
+    expect(titles()).toEqual(['La pompe ne s’arrête pas', 'Pompe arrêtée']);
+  });
+
+  it('démonstration : admin seulement, 5 s, rejouable, sans mesure ni arrosage, effaçable sans toucher aux vraies alertes', async () => {
+    const admin = await login('admin@exemple.fr');
+    const url = `/terminals/${terminalId}/demo-alerts`;
+    const normal = {
+      airTemperature: 20, airHumidity: 55, soilMoisture: 45, battery: 50,
+      sensorOffline: false, terminalOffline: false, pumpStuck: false, rainPostponed: false, wateringDone: false,
+    };
+    const post = (payload: object, headers = admin) => app.inject({ method: 'POST', url, headers, payload });
+    const count = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+    const tables = ['measurements', 'waterings', 'alert_states'];
+    const before = tables.map(count);
+    const realAlerts = count('alerts');
+
+    expect((await post(normal, await login('jardinier@exemple.fr'))).statusCode).toBe(403);
+    expect((await post({ ...normal, airHumidity: 101 })).statusCode).toBe(400);
+    expect((await post({ ...normal, inconnu: 1 })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/terminals/inexistant/demo-alerts', headers: admin, payload: normal })).statusCode).toBe(404);
+    expect((await post(normal)).json()).toEqual({ delaySeconds: 5, alerts: [] });
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const frost = { ...normal, airTemperature: 0, soilMoisture: 10, sensorOffline: true, pumpStuck: true, wateringDone: true };
+      const res = await post(frost);
+      expect(res.statusCode).toBe(202);
+      expect(res.json().alerts.map((a: { title: string }) => a.title)).toEqual([
+        'Démo : Risque de gel', 'Démo : Sol trop sec', 'Démo : Hors ligne : Capteur de démo', 'Démo : La pompe ne s’arrête pas', 'Démo : Arrosage terminé',
+      ]);
+      vi.advanceTimersByTime(4_900);
+      expect(count('alerts')).toBe(realAlerts);
+      vi.advanceTimersByTime(100);
+      expect(count('alerts')).toBe(realAlerts + 5);
+      await post(frost); // rejouée tout de suite, malgré l'anti-répétition
+      vi.advanceTimersByTime(5_000);
+      expect(count('alerts')).toBe(realAlerts + 10);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(tables.map(count)).toEqual(before);
+
+    expect((await app.inject({ method: 'DELETE', url, headers: await login('jardinier@exemple.fr') })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'DELETE', url, headers: admin })).statusCode).toBe(204);
+    expect(count('alerts')).toBe(realAlerts);
+  });
+
+  it('appareil désactivé : invisible et mesures non enregistrées, même après une nouvelle synchronisation', async () => {
+    const owner = await login('jardinier@exemple.fr');
+    const ieee = '0xdesactive';
+    const sync = () =>
+      app.inject({ method: 'PUT', url: '/terminal/devices', headers: auth, payload: { devices: [{ ...soilProbe, ieee, friendlyName: 'À cacher' }] } });
+    const names = async () => (await app.inject({ url: '/devices', headers: owner })).json().map((d: { name: string }) => d.name);
+
+    await sync();
+    expect(await names()).toContain('À cacher');
+    db.prepare('UPDATE devices SET disabled = 1 WHERE ieee = ?').run(ieee);
+    await sync();
+    expect(await names()).not.toContain('À cacher');
+    const res = await app.inject({
+      method: 'POST', url: '/terminal/events', headers: auth,
+      payload: { events: [{ ieee, readings: { soil_moisture: 12 }, ts: new Date().toISOString() }] },
+    });
+    expect(res.json()).toEqual({ accepted: 0, duplicates: 0, unknown: 1 });
+    db.prepare('DELETE FROM devices WHERE ieee = ?').run(ieee);
   });
 
   it('route protégée sans jeton : 401 ; jeton révoqué après déconnexion : 401', async () => {
