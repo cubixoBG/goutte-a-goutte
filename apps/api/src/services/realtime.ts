@@ -24,6 +24,20 @@ export function addAppClient(socket: WebSocket, user: { id: string; role: Role }
   socket.on('close', () => apps.delete(client));
 }
 
+/** Compte supprimé ou mot de passe changé : ses connexions ouvertes sont fermées. */
+export function closeUserClients(userId: string) {
+  for (const client of apps) {
+    if (client.userId !== userId) continue;
+    apps.delete(client); // plus aucun message, même si la fermeture prend du temps
+    client.socket.close(4401, 'auth');
+  }
+}
+
+/** Le nouveau rôle s'applique aussi aux connexions déjà ouvertes. */
+export function setClientRole(userId: string, role: Role) {
+  for (const client of apps) if (client.userId === userId) client.role = role;
+}
+
 export function addTerminalClient(terminalId: string, socket: WebSocket) {
   terminals.get(terminalId)?.close(4000, 'remplacée'); // une seule connexion par terminal
   terminals.set(terminalId, socket);

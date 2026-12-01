@@ -1,6 +1,6 @@
 # Contrat d'API : Goutte à Goutte
 
-> Contrat entre l'API et ses clients (app mobile, back-office). L'app mobile l'implémente dans `apps/mobile/src/api/` et valide chaque réponse avec `zod` (`apps/mobile/src/api/schemas.ts`).
+> Contrat entre l'API et ses clients (app mobile, back-office, site vitrine). L'app mobile l'implémente dans `apps/mobile/src/api/` et valide chaque réponse avec `zod` (`apps/mobile/src/api/schemas.ts`).
 > Ce document précède l'API : toute évolution doit être répercutée ici **et** dans les schémas zod.
 
 ## Généralités
@@ -98,6 +98,42 @@ type GardenSummary = {
 
 - Sans connexion, 60 requêtes par minute et par IP. Désactivé tant que `PUBLIC_TERMINAL_ID` est vide ; l'adresse du site doit être dans `CORS_ORIGINS`.
 - `null` = mesure indisponible. `measuredAt` est la date du plus ancien des derniers messages utilisés. `monthWaterLiters` est une estimation. Aucun identifiant, nom, position ni horaire d'arrosage.
+
+## Back-office (`/admin`, rôle `admin` uniquement)
+
+`401` sans jeton, `403` pour un simple utilisateur. Corps stricts : un champ inconnu est refusé (`400`).
+
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/admin/devices` | – | `200 (Device & { ieee, disabled, originalName })[]`, appareils désactivés compris |
+| PATCH | `/admin/devices/:id` | `{ name?: string \| null, zone?: string \| null, disabled?: boolean }` | `200` · `409` si on désactive la prise de la pompe |
+| GET | `/admin/terminals` | – | `200 (Terminal & { ownerId: string \| null })[]` |
+| PATCH | `/admin/terminals/:id` | `{ name?, ownerId?: string \| null }` | `200` ; `ownerId` donne l'accès au terminal |
+| POST | `/terminals/:id/permit-join` | `{ seconds }` (1 à 254) | `202` · `409` si la passerelle n'est pas connectée |
+| GET | `/admin/users` | – | `200 (User & { createdAt })[]` |
+| POST | `/admin/users` | `{ email, name, role, password }` (10 caractères minimum) | `201` · `409` e-mail déjà utilisé |
+| PATCH | `/admin/users/:id` | `{ name?, role?, password? }` | `200` · `409` pour son propre rôle |
+| DELETE | `/admin/users/:id` | – | `204` · `409` pour son propre compte |
+| GET | `/admin/rules` | – | `200 CustomRule[]` |
+| POST / PUT | `/admin/rules` / `/admin/rules/:id` | `CustomRule` sans `id` | `201` / `200` · `400` si elle ne correspond pas aux vrais appareils |
+| DELETE | `/admin/rules/:id` | – | `204` |
+| GET | `/admin/journal?type=&deviceId=&from=&to=&before=&limit=50` | – | `200 { entries: { id, ts, type, deviceId, deviceName, message }[], types: string[] }` |
+
+```ts
+type CustomRule = {
+  id: string; name: string; enabled: boolean;
+  when: { deviceId: string; capability: string; operator: 'lt' | 'gt' | 'eq' | 'ne'; value: number | boolean | string; forMinutes: number };
+  between: { from: string; to: string } | null;   // « HH:MM », heure de Paris, peut passer minuit
+  cooldownMinutes: number;                        // 1 à 1440 ; 60 minimum pour allumer la pompe
+  message: string | null;                         // au moins un message ou une action sur la pompe
+  pump: { on: true; durationMin: number } | { on: false } | null; // 15 min maximum
+};
+```
+
+- Les règles s'appliquent dès leur enregistrement ; les modifier les remet à zéro. Une règle dont le capteur n'est plus disponible peut être désactivée (`enabled: false`).
+- `name: null` reprend le nom de Zigbee2MQTT. Le nom et le lieu choisis sont gardés après une synchronisation.
+- Un nouveau mot de passe refuse les anciens jetons, ferme les connexions en temps réel (`4401`) et supprime les jetons push du compte. Un changement de rôle s'applique tout de suite.
+- Journal : `from` et `to` sont des dates ISO 8601. Pour la page suivante, `before` = `id` de la dernière ligne reçue. Les mesures numériques sont dans l'historique des appareils, pas dans le journal.
 
 ## Terminaux
 

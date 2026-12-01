@@ -142,6 +142,20 @@ const migrations = [
     PRIMARY KEY (terminal_id, key)
   ) WITHOUT ROWID;
   `,
+  // Back-office : nom et lieu choisis, règles « si … alors … », journal par appareil, sessions révocables.
+  `
+  ALTER TABLE devices ADD COLUMN custom_name TEXT; -- gardé à chaque synchronisation (name vient de Zigbee2MQTT)
+  ALTER TABLE devices ADD COLUMN zone TEXT;
+  ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0; -- augmente = anciennes sessions refusées
+  ALTER TABLE journal ADD COLUMN device_id TEXT;
+  CREATE INDEX journal_ts ON journal(ts);
+  CREATE TABLE custom_rules (
+    id TEXT PRIMARY KEY,
+    device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    definition TEXT NOT NULL,            -- JSON, validé par rules/custom.ts à l'écriture et à la lecture
+    created_at TEXT NOT NULL
+  );
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true }) as number;
@@ -154,7 +168,7 @@ for (let i = version; i < migrations.length; i++) {
 
 export const now = () => new Date().toISOString();
 
-/** Journal des événements (consultable en base, futur back-office). Jamais de secret dedans. */
-export function journal(type: string, message: string, terminalId: string | null = null) {
-  db.prepare('INSERT INTO journal (ts, type, terminal_id, message) VALUES (?, ?, ?, ?)').run(now(), type, terminalId, message);
+/** Journal des événements (affiché dans le back-office). Jamais de secret dedans. */
+export function journal(type: string, message: string, terminalId: string | null = null, deviceId: string | null = null) {
+  db.prepare('INSERT INTO journal (ts, type, terminal_id, device_id, message) VALUES (?, ?, ?, ?, ?)').run(now(), type, terminalId, deviceId, message);
 }

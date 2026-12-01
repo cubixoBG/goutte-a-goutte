@@ -7,6 +7,7 @@ import { db, journal } from '../db.ts';
 import { devicesSyncBody, eventsBody, heartbeatBody } from '../schemas.ts';
 import type { Automation } from '../services/automation.ts';
 import { handleAck } from '../services/commands.ts';
+import { runCustomRules } from '../services/custom-rules.ts';
 import { ingestEvents, recordHeartbeat, syncDevices } from '../services/devices.ts';
 import { addTerminalClient } from '../services/realtime.ts';
 
@@ -75,6 +76,8 @@ export function registerTerminalApiRoutes(app: App, automation: Automation) {
       const { changed, ...result } = ingestEvents(request.terminalId, request.body.events);
       if (changed.length) {
         automation.trackPump(request.terminalId, changed);
+        // Chaque état compte : une porte ouverte puis refermée dans le même lot doit déclencher sa règle.
+        for (const snapshot of changed) runCustomRules(request.terminalId, snapshot);
         // Sans attendre : la passerelle n'a pas à patienter pendant l'appel météo.
         automation.evaluateTerminal(request.terminalId).catch((error: Error) => request.log.error(error));
       }

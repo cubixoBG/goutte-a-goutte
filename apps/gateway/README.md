@@ -50,6 +50,18 @@ scp -r apps/gateway/src apps/gateway/deploy apps/gateway/package.json apps/gatew
 
 Ne pas copier `node_modules` : il est réinstallé sur le Pi à l'étape suivante.
 
+### Installation rapide
+
+Faire d'abord les étapes 1, 3 et 5, puis arrêter **le Pont et la Passerelle du PC** : deux passerelles ne doivent pas utiliser le même terminal en même temps. Sur le Pi :
+
+```bash
+cd ~/goutte-gateway
+bash deploy/installer.sh   # la première fois : crée le .env à remplir (étape 4)
+bash deploy/installer.sh   # ensuite : installe, compile et lance au démarrage
+```
+
+Le script trouve tout seul le chemin de Node, ne remplace jamais un `.env` existant et peut être relancé après une mise à jour. Il vérifie aussi que Mosquitto et Zigbee2MQTT tournent et se lancent au démarrage. Redémarrer ensuite le Pi (`sudo reboot`) et vérifier que tout repart seul. Les étapes 2 et 6 expliquent comment faire la même chose à la main.
+
 ### 2. Installer et compiler
 
 ```bash

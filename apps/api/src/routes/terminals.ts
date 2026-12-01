@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { App } from '../app.ts';
 import { authenticate, canSeeTerminal, httpError, requireAdmin, sha256 } from '../auth.ts';
 import { db, journal } from '../db.ts';
-import { idParams, terminalSchema } from '../schemas.ts';
+import { idParams, terminalSchema, type Role } from '../schemas.ts';
 import { sendToTerminal } from '../services/realtime.ts';
 
 const claimBody = z.object({
@@ -18,13 +18,15 @@ const SELECT = `SELECT t.id, t.name, t.online, COALESCE(t.last_heartbeat, t.crea
 type Row = { id: string; name: string; online: number; lastHeartbeat: string; pendingEvents: number; deviceCount: number };
 const toTerminal = (r: Row) => ({ ...r, online: r.online === 1 });
 
+export const listTerminals = (user: { id: string; role: Role }) =>
+  (db.prepare(`${SELECT} WHERE ? = 'admin' OR t.owner_id = ? ORDER BY t.created_at`).all(user.role, user.id) as Row[]).map(toTerminal);
+
 export function registerTerminalRoutes(app: App) {
   const auth = authenticate(app);
 
-  app.get('/terminals', { schema: { tags, summary: 'Terminaux visibles', response: { 200: z.array(terminalSchema) } }, preHandler: auth }, async (request) => {
-    const { role, id } = request.user;
-    return (db.prepare(`${SELECT} WHERE ? = 'admin' OR t.owner_id = ? ORDER BY t.created_at`).all(role, id) as Row[]).map(toTerminal);
-  });
+  app.get('/terminals', { schema: { tags, summary: 'Terminaux visibles', response: { 200: z.array(terminalSchema) } }, preHandler: auth }, async (request) =>
+    listTerminals(request.user),
+  );
 
   app.post(
     '/terminals/claim',

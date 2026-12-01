@@ -5,9 +5,9 @@ import type { App } from '../app.ts';
 import { authenticate, httpError } from '../auth.ts';
 import { db } from '../db.ts';
 import { MAX_PUMP_MIN } from '../rules/engine.ts';
-import { deviceSchema, idParams, stateValue, type Capability, type StateValue } from '../schemas.ts';
+import { deviceSchema, idParams, stateValue, type Capability } from '../schemas.ts';
 import { sendDeviceCommand } from '../services/commands.ts';
-import { getVisibleDevice, visibleDevices } from '../services/devices.ts';
+import { getVisibleDevice, isValidValue, visibleDevices } from '../services/devices.ts';
 
 const historyQuery = z.object({ capability: z.string().min(1).max(64), period: z.enum(['24h', '7d']) });
 const commandBody = z.object({
@@ -20,23 +20,12 @@ const tags = ['appareils'];
 // 24 h → un point par 5 min, 7 j → un point par heure : assez pour une courbe sur téléphone.
 const PERIODS = { '24h': { ms: 86_400_000, bucketMs: 5 * 60_000 }, '7d': { ms: 7 * 86_400_000, bucketMs: 3_600_000 } };
 
-/** La valeur envoyée correspond-elle à ce que la capacité accepte ? */
-function isValidValue(cap: Capability, value: StateValue): boolean {
-  switch (cap.type) {
-    case 'binary':
-      return value === (cap.valueOn ?? true) || value === (cap.valueOff ?? false);
-    case 'numeric':
-      return typeof value === 'number' && (cap.min === undefined || value >= cap.min) && (cap.max === undefined || value <= cap.max);
-    case 'enum':
-      return typeof value === 'string' && (cap.values ?? []).includes(value);
-    case 'text':
-      return typeof value === 'string';
-  }
-}
-
 /** Valeur stockée → nombre pour la courbe (binaire = 0/1), null si non convertible. */
 function toNumber(cap: Capability | undefined, value: unknown): number | null {
-  if (cap?.type === 'binary') return value === (cap.valueOn ?? true) || (cap.valueOn === true && value === 1) ? 1 : 0;
+  if (cap?.type === 'binary') {
+    const on = cap.valueOn ?? true;
+    return value === (typeof on === 'boolean' ? Number(on) : on) ? 1 : 0; // un booléen est stocké en 1 ou 0
+  }
   return typeof value === 'number' ? value : null;
 }
 

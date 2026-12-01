@@ -218,10 +218,10 @@
 
       <figure class="archi-figure">
         <ol class="archi">
-          <li><h3>Capteurs et prise</h3><p>Sol, air et pompe</p><span class="link">Zigbee</span></li>
+          <li><h3>Capteurs et prise</h3><p>Sol, air, ouverture et pompe</p><span class="link">Zigbee</span></li>
           <li class="dark"><h3>Raspberry Pi</h3><p>Zigbee2MQTT, Mosquitto et la passerelle</p><span class="link">HTTPS et WebSocket</span></li>
           <li class="mid"><h3>API</h3><p>Comptes, données, règles et alertes</p><span class="link">HTTPS et WebSocket</span></li>
-          <li><h3>Interfaces</h3><p>Application mobile et site vitrine. Back-office à venir</p></li>
+          <li><h3>Interfaces</h3><p>Application mobile, back-office et site vitrine</p></li>
         </ol>
         <figcaption>Architecture prévue. Les commandes de la pompe font le chemin inverse. Dans le prototype actuel, la passerelle fonctionne sur l’ordinateur de développement, pas encore sur le Raspberry Pi.</figcaption>
       </figure>
@@ -232,6 +232,7 @@
           <ul class="list">
             <li>Sonde de sol Zigbee TS0601 : humidité et température</li>
             <li>Capteur d’air Zigbee SONOFF SNZB-02D : température et humidité</li>
+            <li>Capteur d’ouverture Zigbee SONOFF SNZB-04P, par exemple pour un portillon (<b>à tester sur place</b>)</li>
             <li>Raspberry Pi 4 Model B et clé Zigbee SONOFF Dongle Plus</li>
             <li>Pompe branchée sur une prise connectée Zigbee SONOFF S60ZBTPF</li>
           </ul>
@@ -239,7 +240,7 @@
         <div class="card">
           <h3>Documentation et code</h3>
           <ul class="tags">
-            <li>Zigbee2MQTT</li><li>MQTT</li><li>Node.js</li><li>TypeScript</li><li>Fastify</li><li>SQLite</li><li>Expo</li><li>Vite</li>
+            <li>Zigbee2MQTT</li><li>MQTT</li><li>Node.js</li><li>TypeScript</li><li>Fastify</li><li>SQLite</li><li>Expo</li><li>React</li><li>Vite</li>
           </ul>
           <a class="btn dark wide" href="https://github.com/cubixoBG/goutte-a-goutte/tree/dev/Docs" target="_blank" rel="noopener">Documentation technique<span class="sr-only"> (nouvel onglet)</span></a>
           <a class="btn outline-dark wide" href="https://github.com/cubixoBG/goutte-a-goutte" target="_blank" rel="noopener">Dépôt GitHub<span class="sr-only"> (nouvel onglet)</span></a>
@@ -251,18 +252,18 @@
     <section id="vie-privee" class="section compact wrap">
       <div class="intro">
         <p class="eyebrow">Vie privée</p>
-        <h2>On mesure la terre, pas les gens.</h2>
+        <h2>Seulement les données utiles au jardin.</h2>
       </div>
       <div class="grid four">
         <article class="card">
           <span class="tile green"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7"/></svg></span>
           <h3>Uniquement le jardin</h3>
-          <p>Nous n’utilisons ni caméra, ni micro, ni détecteur de présence. Seules les données utiles au jardin sont mesurées.</p>
+          <p>Nous n’utilisons ni caméra, ni micro. Le détecteur de présence du kit est désactivé. Un capteur d’ouverture peut surveiller un portillon.</p>
         </article>
         <article class="card">
           <span class="tile green"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-          <h3>90 jours de mesures</h3>
-          <p>Par défaut, l’API supprime automatiquement les mesures de plus de 90 jours, à son démarrage puis toutes les 24 h.</p>
+          <h3>90 jours maximum</h3>
+          <p>Par défaut, les mesures, le journal, les alertes et les arrosages terminés sont supprimés après 90 jours. L’API fait ce tri à son démarrage, puis toutes les 24 h.</p>
         </article>
         <article class="card">
           <span class="tile green"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3zM9 20v-6h6v6"/></svg></span>
@@ -279,8 +280,8 @@
         <summary>Voir le détail des données</summary>
         <ul class="list">
           <li><b>Compte :</b> nom, adresse e-mail, rôle et mot de passe haché. Si les notifications sont activées, un identifiant de notification du téléphone. Ils servent à se connecter et à recevoir les alertes.</li>
-          <li><b>Jardin :</b> mesures, appareils, arrosages, alertes et journal technique. Le journal peut contenir l’identifiant interne d’un compte, par exemple lors d’une connexion. Les horaires d’arrosage peuvent donner des indices sur les habitudes : leur accès est limité aux comptes autorisés.</li>
-          <li><b>Conservation :</b> seules les mesures sont supprimées automatiquement après 90 jours par défaut. Dans ce prototype, les comptes, arrosages, alertes et le journal n’ont pas encore de durée de conservation automatique.</li>
+          <li><b>Jardin :</b> mesures, appareils, arrosages, alertes et journal technique. Le journal peut contenir l’identifiant interne d’un compte, par exemple lors d’une connexion. Les arrosages et les ouvertures d’un portillon peuvent révéler des habitudes : leur accès est limité aux comptes autorisés, et le capteur d’ouverture peut être désactivé.</li>
+          <li><b>Conservation :</b> par défaut, les mesures, le journal, les alertes et les arrosages terminés sont supprimés automatiquement après 90 jours. Les comptes sont gardés jusqu’à leur suppression par un administrateur.</li>
           <li><b>Services extérieurs :</b> si la météo est activée, les coordonnées du jardin sont envoyées à Open-Meteo. Si les notifications envoyées par le serveur sont activées, leur contenu passe par Expo, puis par Google sur Android.</li>
           <li><b>Hébergement :</b> ce site est hébergé par Hostinger. L’API du prototype fonctionne sur l’ordinateur de développement, en France. Elle n’est pas encore en ligne.</li>
           <li><b>Ce site :</b> il n’utilise ni cookie ni outil de suivi, et ses polices sont hébergées avec lui. Hostinger peut recevoir des données de connexion, comme l’adresse IP. Si le bloc « En direct » est activé, votre navigateur contacte aussi l’API, qui ne publie ni le nom, ni l’adresse du jardin, ni les horaires d’arrosage.</li>

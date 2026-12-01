@@ -81,6 +81,14 @@ Calculées toutes les 5 s dans `src/rules/alerts.ts` (fonctions pures), état ga
 
 Pour la température et l'humidité, une mesure de plus de 3 h ou un capteur hors ligne compte comme « inconnu » : ni alerte, ni retour à la normale.
 
+## Règles du back-office
+
+Les administrateurs créent des règles « si… alors… » dans le [back-office](../backoffice/README.md). Elles s'appliquent sans redémarrer l'API. Format et conditions : `src/rules/custom.ts` (fonctions pures). Vérifications et actions : `src/services/custom-rules.ts` ([ADR 0011](../../Docs/ADR/0011-back-office.md)).
+
+## Conservation des données
+
+Au démarrage puis toutes les 24 h, l'API supprime les mesures, le journal, les alertes et les arrosages terminés de plus de `RETENTION_DAYS` jours (90 par défaut). Les comptes restent jusqu'à leur suppression dans le back-office.
+
 ## Déploiement (tout hébergeur Node.js)
 
 1. Build : `npm ci && npm run build`. Démarrage : `npm start` (écoute sur `PORT`).

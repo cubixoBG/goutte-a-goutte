@@ -9,6 +9,7 @@ import type { Capability, Device } from '../schemas.ts';
 import type { AlertInput } from '../rules/alerts.ts';
 import { alertWateringDone, checkAlerts } from './alert-monitor.ts';
 import { createAlert } from './alerts.ts';
+import { runCustomRules } from './custom-rules.ts';
 import { commandPending, pendingStarts, sendDeviceCommand, stopRequests } from './commands.ts';
 import { broadcastTerminalStatus, devicesOfTerminal, findPump, findSoilProbe, isOn, numeric } from './devices.ts';
 import { parseJson } from './json.ts';
@@ -155,7 +156,7 @@ export function createAutomation(config: Config) {
           ts,
           plannedStop,
         );
-        journal('watering.start', `Arrosage ${start?.mode === 'auto' ? 'automatique' : 'manuel'} démarré`, terminalId);
+        journal('watering.start', `Arrosage ${start?.mode === 'auto' ? 'automatique' : 'manuel'} démarré`, terminalId, device.id);
       } else if (!on && run) {
         const minutes = Math.max(0, (Date.parse(ts) - Date.parse(run.started_at)) / 60_000);
         // Eau estimée = durée × débit de la pompe (pas de débitmètre).
@@ -166,7 +167,7 @@ export function createAutomation(config: Config) {
           liters,
           run.id,
         );
-        journal('watering.end', `Arrosage terminé : ${minutes.toFixed(1)} min, ${liters} L estimés`, terminalId);
+        journal('watering.end', `Arrosage terminé : ${minutes.toFixed(1)} min, ${liters} L estimés`, terminalId, device.id);
         // Pompe à sec : rien n'a été arrosé, l'alerte « Pompe coupée » suffit. Un bref 0 W juste avant l'arrêt est normal.
         const low = lowPowerSince.get(device.id);
         if (!low || !safety || Date.now() - low.getTime() < safety.seconds * 1000) alertWateringDone(terminalId, ts, minutes, liters);
@@ -192,10 +193,13 @@ export function createAutomation(config: Config) {
     }
   }
 
-  /** RGPD : on ne garde les mesures que RETENTION_DAYS jours. */
+  /** RGPD : mesures, journal, alertes et arrosages terminés ne sont gardés que RETENTION_DAYS jours. */
   function purge() {
     const limit = new Date(Date.now() - config.RETENTION_DAYS * 86_400_000).toISOString();
     const { changes } = db.prepare('DELETE FROM measurements WHERE ts < ?').run(limit);
+    db.prepare('DELETE FROM journal WHERE ts < ?').run(limit);
+    db.prepare('DELETE FROM alerts WHERE created_at < ?').run(limit);
+    db.prepare('DELETE FROM waterings WHERE ended_at < ?').run(limit); // un arrosage en cours (ended_at vide) est gardé
     db.prepare('DELETE FROM revoked_tokens WHERE expires_at < ?').run(now());
     if (changes) journal('purge', `${changes} mesures de plus de ${config.RETENTION_DAYS} jours supprimées`);
   }
@@ -208,6 +212,11 @@ export function createAutomation(config: Config) {
     // Les alertes concernent aussi les terminaux hors ligne.
     for (const { id } of db.prepare('SELECT id FROM terminals').all() as { id: string }[]) {
       await monitorTerminal(id).catch((error: Error) => journal('alert.error', error.message, id));
+      try {
+        runCustomRules(id); // durées (« depuis 10 min ») et plages horaires
+      } catch (error) {
+        journal('rule.error', (error as Error).message, id);
+      }
     }
   }
 
@@ -222,7 +231,7 @@ export function createAutomation(config: Config) {
     return () => timers.forEach(clearInterval);
   }
 
-  return { evaluateTerminal, nextWatering, trackPump, start };
+  return { evaluateTerminal, nextWatering, trackPump, purge, start };
 }
 
 export type Automation = ReturnType<typeof createAutomation>;

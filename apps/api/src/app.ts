@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import type { Config } from './config.ts';
 import { registerAccountRoutes } from './routes/account.ts';
+import { registerAdminRoutes } from './routes/admin.ts';
 import { registerDemoRoutes } from './routes/demo.ts';
 import { registerDeviceRoutes } from './routes/devices.ts';
 import { registerGardenRoutes } from './routes/garden.ts';
@@ -72,7 +73,10 @@ export async function buildApp(config: Config): Promise<{ app: App; automation: 
   });
 
   // Pas d'origine listée = aucun site web n'est autorisé (l'app mobile n'est pas concernée par CORS).
-  await app.register(cors, { origin: config.corsOrigins.length ? config.corsOrigins : false });
+  await app.register(cors, {
+    origin: config.corsOrigins.length ? config.corsOrigins : false,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'], // par défaut : GET, HEAD et POST seulement
+  });
   // Clé = IP du client (la vraie IP derrière le proxy si TRUST_PROXY=true). Repli si absente (connexion déjà fermée, tests).
   await app.register(rateLimit, { global: false, keyGenerator: (request) => request.ip ?? 'inconnue' });
   await app.register(jwt, { secret: config.JWT_SECRET, sign: { expiresIn: config.JWT_EXPIRES_IN } });
@@ -118,6 +122,7 @@ export async function buildApp(config: Config): Promise<{ app: App; automation: 
   registerGardenRoutes(app, automation);
   registerTerminalRoutes(app);
   registerTerminalApiRoutes(app, automation);
+  registerAdminRoutes(app);
   registerDemoRoutes(app);
   registerPublicRoutes(app, config);
   registerRealtimeRoute(app);

@@ -13,7 +13,7 @@ export type AuthUser = { id: string; email: string; name: string; role: Role; jt
 
 declare module '@fastify/jwt' {
   interface FastifyJWT {
-    payload: { sub: string; jti: string };
+    payload: { sub: string; jti: string; v: number };
     user: AuthUser;
   }
 }
@@ -50,10 +50,10 @@ export const DUMMY_HASH = await hashPassword(randomBytes(16).toString('hex'));
 
 // --- Utilisateurs (JWT) ---
 
-type UserRow = { id: string; email: string; name: string; role: Role };
+type UserRow = { id: string; email: string; name: string; role: Role; token_version: number };
 
 export function userFromToken(app: FastifyInstance, token: string): AuthUser | null {
-  let payload: { sub: string; jti: string; exp: number };
+  let payload: { sub: string; jti: string; exp: number; v?: number };
   try {
     payload = app.jwt.verify(token);
   } catch {
@@ -61,8 +61,11 @@ export function userFromToken(app: FastifyInstance, token: string): AuthUser | n
   }
   if (db.prepare('SELECT 1 FROM revoked_tokens WHERE jti = ?').get(payload.jti)) return null;
   // Relu en base à chaque requête : un compte supprimé ou un rôle modifié s'applique tout de suite.
-  const user = db.prepare('SELECT id, email, name, role FROM users WHERE id = ?').get(payload.sub) as UserRow | undefined;
-  return user ? { ...user, jti: payload.jti, exp: payload.exp } : null;
+  const user = db.prepare('SELECT id, email, name, role, token_version FROM users WHERE id = ?').get(payload.sub) as UserRow | undefined;
+  // Mot de passe changé depuis : session refusée. (Jeton sans version = émis avant cette vérification.)
+  if (!user || user.token_version !== (payload.v ?? 0)) return null;
+  const { id, email, name, role } = user;
+  return { id, email, name, role, jti: payload.jti, exp: payload.exp };
 }
 
 /** preHandler des routes utilisateur : `Authorization: Bearer <jwt>`. */

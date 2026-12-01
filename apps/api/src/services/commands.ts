@@ -36,7 +36,7 @@ export function sendDeviceCommand(
   ackRoutes.set(commandId, device.terminalId);
   setTimeout(() => ackRoutes.delete(commandId), 60_000).unref(); // ack jamais reçu : on oublie
   if (start) pendingStarts.set(device.id, start);
-  journal('command', `${device.name} : ${capability} = ${JSON.stringify(value)}`, device.terminalId);
+  journal('command', `${device.name} : ${capability} = ${JSON.stringify(value)}`, device.terminalId, device.id);
   return commandId;
 }
 

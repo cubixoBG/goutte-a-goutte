@@ -83,7 +83,9 @@ export type Condition = {
 export type AlertState = { since: Date | null; raisedAt: Date | null; open: boolean };
 export const initialState: AlertState = { since: null, raisedAt: null, open: false };
 
-export function step(c: Condition, s: AlertState, now: Date): { state: AlertState; notify: 'raise' | 'recover' | null } {
+type StepInput = Pick<Condition, 'active' | 'since' | 'forMs' | 'cooldownMs' | 'repeat' | 'recovery'>;
+
+export function step(c: StepInput, s: AlertState, now: Date): { state: AlertState; notify: 'raise' | 'recover' | null } {
   // Inconnu : on ne conclut rien. Une alerte ouverte le reste, un délai en cours repart de zéro.
   if (c.active === null) return { state: s.open ? s : { ...s, since: null }, notify: null };
   // raisedAt est gardé : il évite une nouvelle alerte trop rapprochée.

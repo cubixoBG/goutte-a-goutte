@@ -10,8 +10,7 @@ import { z } from 'zod';
 
 import { hashPassword } from '../auth.ts';
 import { db, journal, now } from '../db.ts';
-
-const MIN_PASSWORD = 10;
+import { MIN_PASSWORD } from '../schemas.ts';
 
 async function askHidden(question: string): Promise<string> {
   // Masque la saisie : readline recopie les touches dans une sortie qui n'affiche rien.

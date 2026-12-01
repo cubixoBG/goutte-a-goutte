@@ -7,7 +7,7 @@ $apps = Join-Path (Split-Path $PSScriptRoot) 'apps'
 foreach ($file in 'api\.env', 'gateway\.env') {
     if (-not (Test-Path (Join-Path $apps $file))) { throw "Fichier manquant : apps\$file (voir apps/gateway/README.md)" }
 }
-foreach ($port in 3000, 1883, 8081) {
+foreach ($port in 3000, 1883, 8081, 5174) {
     if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {
         throw "Le port $port est deja utilise : fermez les anciennes fenetres, puis relancez."
     }
@@ -36,7 +36,8 @@ Start-Window 'Goutte - API' 'api' 'node --env-file=.env src/server.ts'
 Start-Window 'Goutte - Pont Zigbee2MQTT' 'gateway' 'npm run pont'
 Start-Sleep -Seconds 4
 Start-Window 'Goutte - Passerelle' 'gateway' 'npm run build; npm start'
+Start-Window 'Goutte - Back-office' 'backoffice' 'npm run dev'
 Start-Window 'Goutte - Expo' 'mobile' "npx expo start -c$offline"
 
-Write-Host "Tout est lance. API : http://${ip}:3000   Expo Go : exp://${ip}:8081"
-Write-Host 'Gardez les 4 fenetres ouvertes. Ne laissez jamais la pompe sans surveillance.'
+Write-Host "Tout est lance. API : http://${ip}:3000   Expo Go : exp://${ip}:8081   Back-office : http://localhost:5174"
+Write-Host 'Gardez les 5 fenetres ouvertes. Ne laissez jamais la pompe sans surveillance.'

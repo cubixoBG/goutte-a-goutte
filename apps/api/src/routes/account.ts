@@ -24,13 +24,13 @@ export function registerAccountRoutes(app: App) {
     },
     async (request) => {
       const { email, password } = request.body;
-      const user = db.prepare('SELECT id, email, name, role, password_hash FROM users WHERE email = ?').get(email) as
-        | { id: string; email: string; name: string; role: Role; password_hash: string }
+      const user = db.prepare('SELECT id, email, name, role, password_hash, token_version FROM users WHERE email = ?').get(email) as
+        | { id: string; email: string; name: string; role: Role; password_hash: string; token_version: number }
         | undefined;
       // On vérifie toujours un hash (factice si l'email est inconnu) : même temps de réponse dans les deux cas.
       const ok = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
       if (!user || !ok) throw httpError(401, 'Email ou mot de passe incorrect.');
-      const token = app.jwt.sign({ sub: user.id, jti: randomUUID() });
+      const token = app.jwt.sign({ sub: user.id, jti: randomUUID(), v: user.token_version });
       journal('auth.login', `Connexion de l'utilisateur ${user.id}`);
       return { token, user: { id: user.id, email: user.email, name: user.name, role: user.role } };
     },

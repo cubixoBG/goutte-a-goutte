@@ -1,0 +1,4 @@
+# Fichiers utilisés sous Linux : des fins de ligne Windows les empêcheraient de fonctionner.
+*.sh text eol=lf
+*.service text eol=lf
+Caddyfile text eol=lf

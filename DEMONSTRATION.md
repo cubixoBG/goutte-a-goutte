@@ -8,7 +8,7 @@ Une fonctionnalité non montrée en direct vaut 0 : mieux vaut montrer peu de ch
 
 ### La veille
 - [ ] **Tester sur le réseau de la salle.** Le PC, le téléphone et le Raspberry doivent pouvoir communiquer. Le Raspberry est pour l'instant branché en Ethernet à la box de la maison : prévoir sa connexion à l'IUT. Si son adresse change, modifier `Z2M_URL` dans `apps/gateway/.env`.
-- [ ] Renommer les capteurs dans Zigbee2MQTT (« Capteur d'air », « Sonde du potager »). Sinon, l'app affiche des noms comme `0xb0e8…`. Vérifier ensuite que leurs mesures arrivent toujours.
+- [ ] Renommer les capteurs dans le back-office (**Parc › Modifier**). Sinon, l'app affiche des noms comme `0xb0e8…`.
 - [ ] Remettre la sonde de sol en **celsius** dans Zigbee2MQTT (`temperature_unit`) et vérifier sa température.
 - [ ] **Tester la pompe plus de 30 secondes, sans la quitter des yeux** et avec assez d'eau (voir « À régler avant l'oral »).
 - [ ] Laisser les capteurs allumés plusieurs heures pour avoir de belles courbes.
@@ -16,7 +16,7 @@ Une fonctionnalité non montrée en direct vaut 0 : mieux vaut montrer peu de ch
 
 ### 15 minutes avant
 - [ ] Brancher le PC sur secteur et désactiver sa mise en veille.
-- [ ] Fermer les anciennes fenêtres « Goutte », puis lancer `scripts/demarrer-reel.ps1`. Garder ses 4 fenêtres ouvertes.
+- [ ] Fermer les anciennes fenêtres « Goutte », puis lancer `scripts/demarrer-reel.ps1`. Garder ses 5 fenêtres ouvertes.
 - [ ] Ouvrir dans Expo Go l'adresse affichée par le script, puis **se connecter avec le compte admin**. Ne pas montrer le mot de passe.
 - [ ] Brancher la pompe sur sa prise et prévoir assez d'eau. **Garder la prise et les branchements au sec**, et pouvoir débrancher la pompe facilement.
 - [ ] Dans **Arrosage**, la démarrer et l'arrêter une fois. Vérifier que la règle d'arrosage automatique est désactivée.
@@ -109,9 +109,10 @@ Mettre la sonde dans un pot de terre **plus humide ou plus sèche** que là où 
 Cette démo ne couvre que l'application. Le sujet demande aussi :
 - [x] **une prise appairée et testée** : le 1er décembre, elle a confirmé 6 démarrages et 6 arrêts ;
 - [ ] **un essai de la pompe de plus de 30 secondes**, sous surveillance et avec assez d'eau. Pendant les essais courts, la prise a mesuré jusqu'à 0,06 A, mais toujours 0 W. Si elle reste sous 2 W pendant 30 secondes, l'API coupera la pompe en pensant qu'elle tourne à sec. Vérifier aussi l'arrêt automatique à la fin de la durée choisie ;
-- [ ] **au moins 3 types de capteurs** : il y en a 2 pour l'instant (air et sol) ; vérifier avec le professeur ou en ajouter un ;
-- [ ] **l'appairage en direct d'un capteur inconnu**, lancé depuis le back-office. Le SNZB-03P et le SNZB-04P sont désactivés : ils n'apparaîtront pas, même appairés de nouveau, tant qu'ils ne sont pas réactivés ;
-- [ ] **le back-office**, pas encore développé, et **le site vitrine** : il est sur https://jardin.morgan-bonne.fr, mais il reste à ajouter la vidéo ;
+- [ ] **au moins 3 types de capteurs** : le capteur d'ouverture a été réactivé, en plus de l'air et du sol. Vérifier que ses vraies mesures arrivent ;
+- [ ] **l'appairage en direct d'un capteur jamais appairé**, depuis **Parc › Appairer un capteur**. Répéter avec un autre capteur que celui gardé pour l'oral. Un appareil désactivé n'apparaît pas dans l'app : le réactiver dans **Parc** ;
+- [ ] **le back-office** (http://localhost:5174) : il est développé. Répéter **une règle créée en direct → une alerte** avec un vrai capteur. Cette étape n'est pas dans le déroulé ci-dessus : réduire les étapes 2 à 4 pour l'ajouter sans dépasser 5 minutes ;
+- [ ] **le site vitrine** : il est sur https://jardin.morgan-bonne.fr, mais il reste à ajouter la vidéo ;
 - [ ] **une version installée de l'app** (development build) et les notifications envoyées par l'API. Expo Go ne suffit pas pour cette partie ;
 - [ ] **la passerelle sur le Raspberry**, et non sur le PC ;
 - [ ] **relire la déclaration d'utilisation de l'IA** : elle est déjà dans les README de l'API, de la passerelle et de l'app.

@@ -21,6 +21,7 @@ export const capabilitySchema = z.object({
 export type Capability = z.infer<typeof capabilitySchema>;
 
 export const userSchema = z.object({ id: z.string(), email: z.string(), name: z.string(), role: z.enum(['admin', 'user']) });
+export const MIN_PASSWORD = 10;
 export type Role = z.infer<typeof userSchema>['role'];
 
 export const deviceSchema = z.object({

@@ -24,7 +24,7 @@
 
 ## 2. Nom de domaine
 
-- [ ] Dans le DNS de `morgan-bonne.fr` (hPanel Hostinger), ajouter un enregistrement **A** : `api-goutte` → adresse IP du VPS.
+- [ ] Dans le DNS de `morgan-bonne.fr` (hPanel Hostinger), ajouter deux enregistrements **A**, `api-goutte` et `admin-goutte` → adresse IP du VPS. **Ne modifier aucun enregistrement existant** (`*`, `jardin`…).
 - [ ] Vérifier : `ping api-goutte.morgan-bonne.fr` répond avec l'IP du VPS.
 
 ## 3. Installer l'API
@@ -38,29 +38,35 @@
 - [ ] Créer le `.env` à partir de `apps/api/.env.example` et le protéger (`chmod 600 .env`). Points importants :
   - `JWT_SECRET` : nouveau secret long et aléatoire (`openssl rand -base64 48`), **différent** de celui du PC ;
   - `DATABASE_PATH` : **en dehors du dossier du dépôt** (ex. `/home/goutte/data/goutte.db`), pour qu'un `git pull` ne l'écrase jamais ;
-  - `CORS_ORIGINS` : l'adresse du site vitrine et du back-office ;
+  - `HOST=127.0.0.1` : seule l'adresse HTTPS de Caddy est accessible depuis Internet ;
+  - `CORS_ORIGINS=https://jardin.morgan-bonne.fr`, seulement si « En direct » est activé. Le back-office n'en a pas besoin avec ce Caddyfile ;
   - `TRUST_PROXY=true` (l'API est derrière Caddy) ;
   - `GARDEN_LAT` / `GARDEN_LON` : position du jardin pour la météo.
-- [ ] Service systemd pour que l'API redémarre toute seule (`Restart=always`, `User=goutte`, `EnvironmentFile=` vers le `.env`).
+- [ ] Service systemd pour que l'API redémarre toute seule : adapter [`apps/api/deploy/goutte-api.service`](../apps/api/deploy/goutte-api.service) (chemin de Node : `which node`), puis :
+  ```bash
+  sudo cp deploy/goutte-api.service /etc/systemd/system/
+  sudo systemctl daemon-reload && sudo systemctl enable --now goutte-api
+  curl http://127.0.0.1:3000/health
+  ```
+- [ ] Back-office :
+  ```bash
+  cd ~/goutte-a-goutte/apps/backoffice && npm ci && npm run build   # sans VITE_API_URL
+  sudo mkdir -p /var/www/goutte-admin && sudo cp -r dist/. /var/www/goutte-admin/
+  ```
 
 ## 4. HTTPS avec Caddy
 
 Caddy obtient et renouvelle le certificat HTTPS tout seul, et laisse passer les WebSockets sans réglage supplémentaire.
 
 - [ ] `sudo apt install caddy`
-- [ ] `/etc/caddy/Caddyfile` :
-  ```
-  api-goutte.morgan-bonne.fr {
-      reverse_proxy localhost:3000
-  }
-  ```
-  (remplacer 3000 par le `PORT` de l'API)
-- [ ] `sudo systemctl reload caddy`
+- [ ] Si Caddy sert déjà d'autres sites, **ne pas remplacer leur configuration** : ajouter seulement les deux blocs de [`apps/api/deploy/Caddyfile`](../apps/api/deploy/Caddyfile). Sinon, copier ce fichier dans `/etc/caddy/Caddyfile`.
+- [ ] Vérifier puis appliquer : `sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy`
 
 ## 5. Vérifier
 
 - [ ] `https://api-goutte.morgan-bonne.fr/health` répond.
 - [ ] La documentation Swagger s'ouvre sur `/docs`.
+- [ ] `https://admin-goutte.morgan-bonne.fr` s'ouvre, et la connexion admin fonctionne.
 - [ ] Le temps réel fonctionne en `wss://` (l'appli se met à jour sans rafraîchir).
 
 ## 6. Comptes et terminal sur le VPS

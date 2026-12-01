@@ -49,7 +49,7 @@ export function checkAlerts(terminalId: string, context: Pick<AlertInput, 'rainP
   const air = fresh(findAirSensor(devices));
 
   const states = new Map<string, AlertState>();
-  for (const r of db.prepare('SELECT key, since, raised_at, open FROM alert_states WHERE terminal_id = ?').all(terminalId) as StateRow[]) {
+  for (const r of db.prepare("SELECT key, since, raised_at, open FROM alert_states WHERE terminal_id = ? AND key NOT LIKE 'custom:%'").all(terminalId) as StateRow[]) {
     states.set(r.key, { since: date(r.since), raisedAt: date(r.raised_at), open: r.open === 1 });
   }
 

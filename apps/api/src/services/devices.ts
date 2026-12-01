@@ -11,6 +11,9 @@ type DeviceRow = {
   terminal_id: string;
   ieee: string;
   name: string;
+  custom_name: string | null;
+  zone: string | null;
+  disabled: number;
   model: string;
   capabilities: string;
   state: string;
@@ -21,17 +24,18 @@ type DeviceRow = {
   z2m_online: number | null;
 };
 
-// Les appareils désactivés (npm run device:disable) sont exclus partout : app, règles, alertes et enregistrement des mesures.
-const SELECT = 'SELECT d.*, t.online AS terminal_online, t.z2m_online FROM devices d JOIN terminals t ON t.id = d.terminal_id AND d.disabled = 0';
+const SELECT_ALL = 'SELECT d.*, t.online AS terminal_online, t.z2m_online FROM devices d JOIN terminals t ON t.id = d.terminal_id';
+// Les appareils désactivés sont exclus partout (app, règles, alertes, enregistrement des mesures), sauf dans la liste du back-office.
+const SELECT = `${SELECT_ALL} AND d.disabled = 0`;
 
 export function toDevice(row: DeviceRow): Device {
   const state = JSON.parse(row.state) as DeviceState;
   return {
     id: row.id,
-    name: row.name,
+    name: row.custom_name ?? row.name,
     model: row.model,
     terminalId: row.terminal_id,
-    zone: null,
+    zone: row.zone,
     // Joignable seulement si le terminal, Zigbee2MQTT et l'appareil lui-même répondent.
     online: row.terminal_online === 1 && row.z2m_online !== 0 && row.available === 1,
     lastSeen: row.last_seen,
@@ -48,6 +52,17 @@ export function devicesOfTerminal(terminalId: string): Device[] {
 export function visibleDevices(user: { id: string; role: Role }): Device[] {
   const rows = db.prepare(`${SELECT} WHERE ? = 'admin' OR t.owner_id = ? ORDER BY d.created_at`).all(user.role, user.id) as DeviceRow[];
   return rows.map(toDevice);
+}
+
+/** Back-office : tous les appareils, avec leur adresse Zigbee et leur nom d'origine. */
+export function adminDevices() {
+  const rows = db.prepare(`${SELECT_ALL} ORDER BY d.created_at`).all() as DeviceRow[];
+  return rows.map((row) => ({ ...toDevice(row), ieee: row.ieee, disabled: row.disabled === 1, originalName: row.name }));
+}
+
+export function findDevice(id: string): Device | undefined {
+  const row = db.prepare(`${SELECT} WHERE d.id = ?`).get(id) as DeviceRow | undefined;
+  return row && toDevice(row);
 }
 
 /** Appareil visible par l'utilisateur, avec son adresse Zigbee ; 404 sinon (même s'il existe ailleurs). */
@@ -81,7 +96,7 @@ export function recordHeartbeat(terminalId: string, beat: { pendingEvents: numbe
   })();
   for (const d of devicesOfTerminal(terminalId)) {
     if (before.get(d.id) === d.online) continue;
-    journal(d.online ? 'device.online' : 'device.offline', `${d.name} ${d.online ? 'en ligne' : 'hors ligne'}`, terminalId);
+    journal(d.online ? 'device.online' : 'device.offline', `${d.name} ${d.online ? 'en ligne' : 'hors ligne'}`, terminalId, d.id);
     broadcastStatus(terminalId, d);
   }
 }
@@ -101,6 +116,26 @@ export function findPump(devices: Device[]) {
 export const isOn = (cap: Capability, value: StateValue | undefined) => value === (cap.valueOn ?? true);
 /** Mesure actuelle ; null si l'appareil est hors ligne : une règle ne doit jamais agir sur une vieille mesure. */
 export const numeric = (d: Device | undefined, name: string) => (d?.online && typeof d.state[name] === 'number' ? (d.state[name] as number) : null);
+
+/** La valeur correspond-elle à ce que la capacité accepte ? (commandes et règles) */
+export function isValidValue(cap: Capability, value: StateValue): boolean {
+  switch (cap.type) {
+    case 'binary':
+      return value === (cap.valueOn ?? true) || value === (cap.valueOff ?? false);
+    case 'numeric':
+      return typeof value === 'number' && (cap.min === undefined || value >= cap.min) && (cap.max === undefined || value <= cap.max);
+    case 'enum':
+      return typeof value === 'string' && (cap.values ?? []).includes(value);
+    case 'text':
+      return typeof value === 'string';
+  }
+}
+
+/** Journal lisible. Zigbee2MQTT : contact = true veut dire « fermé ». */
+function describeValue(capability: string, value: StateValue) {
+  if (capability === 'contact') return value ? 'fermé' : 'ouvert';
+  return typeof value === 'boolean' ? (value ? 'oui' : 'non') : String(value);
+}
 
 // --- Synchronisation depuis la passerelle ---
 
@@ -130,7 +165,7 @@ export function syncDevices(terminalId: string, devices: SyncedDevice[]) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(id, terminalId, d.ieee, d.friendlyName, d.model, d.vendor ?? null, d.description ?? null, caps, ts, ts);
     created++;
-    journal('device.added', `Nouvel appareil : ${d.friendlyName} (${d.model})`, terminalId);
+    journal('device.added', `Nouvel appareil : ${d.friendlyName} (${d.model})`, terminalId, id);
     const row = db.prepare(`${SELECT} WHERE d.id = ?`).get(id) as DeviceRow;
     broadcast(terminalId, { type: 'device.added', device: toDevice(row) });
   }
@@ -149,6 +184,7 @@ const toSql = (v: StateValue) => (typeof v === 'boolean' ? Number(v) : v);
 export function ingestEvents(terminalId: string, events: TerminalEvent[]) {
   const result = { accepted: 0, duplicates: 0, unknown: 0 };
   const changed: { device: Device; readings: DeviceState; ts: string }[] = [];
+  const log: { device: Device; capability: string; value: StateValue }[] = [];
 
   db.transaction(() => {
     for (const event of events) {
@@ -169,12 +205,22 @@ export function ingestEvents(terminalId: string, events: TerminalEvent[]) {
 
       // Un événement rejoué plus ancien que l'état actuel va dans l'historique, mais ne l'écrase pas.
       if (row.state_ts && event.ts < row.state_ts) continue;
-      const state = { ...(JSON.parse(row.state) as DeviceState), ...event.readings };
+      const before = JSON.parse(row.state) as DeviceState;
+      const state = { ...before, ...event.readings };
       db.prepare('UPDATE devices SET state = ?, last_seen = ?, state_ts = ? WHERE id = ?').run(JSON.stringify(state), event.ts, event.ts, row.id);
-      changed.push({ device: toDevice({ ...row, state: JSON.stringify(state), last_seen: event.ts, state_ts: event.ts }), readings: event.readings, ts: event.ts });
+      const device = toDevice({ ...row, state: JSON.stringify(state), last_seen: event.ts, state_ts: event.ts });
+      changed.push({ device, readings: event.readings, ts: event.ts });
+      // Les changements d'état (porte, prise…) vont au journal ; les mesures numériques ont déjà leur historique.
+      for (const [capability, value] of Object.entries(event.readings)) {
+        const binary = device.capabilities.some((c) => c.name === capability && c.type === 'binary');
+        if (binary && value !== null && value !== before[capability]) log.push({ device, capability, value });
+      }
     }
   })();
 
+  for (const { device, capability, value } of log) {
+    journal('device.state', `${device.name} : ${capability} = ${describeValue(capability, value)}`, terminalId, device.id);
+  }
   // Diffusé après l'écriture en base : l'app ne reçoit que des états réellement enregistrés.
   for (const c of changed) broadcast(terminalId, { type: 'device.state', deviceId: c.device.id, state: c.readings, ts: c.ts });
 
