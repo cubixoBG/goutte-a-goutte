@@ -45,6 +45,7 @@ export const terminalSchema = z.object({
   lastHeartbeat: z.string(),
   pendingEvents: z.number(),
   deviceCount: z.number(),
+  hasLocation: z.boolean(), // position enregistrée ou non ; les coordonnées ne sortent jamais de l'API
 });
 
 export const ruleSchema = z.object({

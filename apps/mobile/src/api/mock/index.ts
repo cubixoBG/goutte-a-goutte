@@ -133,6 +133,12 @@ export const mockClient: ApiClient = {
     };
   },
 
+  async getWeather() {
+    await wait();
+    const located = db.terminals.some((t) => t.hasLocation);
+    return { located, weather: located ? { rainMm: 3, temperature: 12.4, code: 61, updatedAt: now() } : null };
+  },
+
   getRules: async () => (await wait(), copy(db.rules)),
   async setRuleEnabled(id, enabled) {
     await wait();
@@ -149,7 +155,7 @@ export const mockClient: ApiClient = {
     await wait(800);
     if (!TERMINAL_CODE.test(code)) throw new ApiError('notFound');
     if (db.terminals.some((t) => t.id === code)) throw new ApiError('conflict');
-    const terminal = { id: code, name, online: true, lastHeartbeat: now(), pendingEvents: 0, deviceCount: 3 };
+    const terminal = { id: code, name, online: true, lastHeartbeat: now(), pendingEvents: 0, deviceCount: 3, hasLocation: false };
     db.terminals.push(terminal);
     // Les capteurs déjà appairés au terminal arrivent par le temps réel, sans rafraîchir.
     if (db.devices.length === 0) {
@@ -163,6 +169,16 @@ export const mockClient: ApiClient = {
     await wait();
     db.terminals = db.terminals.filter((t) => t.id !== id);
     db.devices = db.devices.filter((d) => d.terminalId !== id);
+  },
+
+  // La position elle-même n'est pas gardée : la météo du mode démo est fictive.
+  async setLocation(id) {
+    await wait();
+    db.terminals = db.terminals.map((t) => (t.id === id ? { ...t, hasLocation: true } : t));
+  },
+  async deleteLocation(id) {
+    await wait();
+    db.terminals = db.terminals.map((t) => (t.id === id ? { ...t, hasLocation: false } : t));
   },
 
   // Page réservée aux admins : le compte simulé n'en est pas un, et les vraies règles sont dans l'API.

@@ -38,7 +38,7 @@ export function configureHttp(next: Partial<typeof session>) {
   session = { ...session, ...next };
 }
 
-type Options = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown };
+type Options = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown };
 
 export async function request<S extends z.ZodType>(path: string, schema: S, options?: Options): Promise<z.infer<S>>;
 export async function request(path: string, schema: null, options?: Options): Promise<void>;

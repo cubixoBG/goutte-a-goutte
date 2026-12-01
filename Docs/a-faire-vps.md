@@ -1,106 +1,84 @@
-# À faire plus tard : mettre l'API en ligne sur un VPS
+# L'API et le back-office sur le VPS
 
-> Décidé le 2026-11-12. L'hébergement Hostinger **Business** ne convient pas à l'API : il refuse les WebSockets entrants, coupe les requêtes au bout de 120 s et n'accepte pas les processus permanents ([source](https://www.hostinger.com/support/?p=1364)). Il reste parfait pour le **site vitrine**.
-> En attendant le VPS, l'API tourne sur le PC, en réseau local.
+> En ligne depuis le 1er décembre 2026. Choix expliqués dans l'[ADR 0012](ADR/0012-hebergement-vps.md).
 
-## Pourquoi ça compte
+| Service | Adresse |
+|---|---|
+| API | https://api-jardin.morgan-bonne.fr (`/health`, documentation sur `/docs`) |
+| Back-office | https://admin-jardin.morgan-bonne.fr |
+| Site vitrine (Hostinger, séparé) | https://jardin.morgan-bonne.fr |
 
-- Bonus « **Déploiement réel** » : API et vitrine en ligne en HTTPS, terminal qui s'y connecte depuis le réseau de l'IUT.
-- Le Wi-Fi de l'IUT bloque souvent les connexions entre appareils : une API en ligne évite le problème le jour de la démo.
+## ⚠️ Ce serveur héberge d'autres projets
 
-## 1. Commander et préparer le VPS
+- Travailler **uniquement** dans `~/jardin-connecte`, avec les conteneurs `jardin-api` et `jardin-front`.
+- Ne pas modifier ni redémarrer Docker, Coolify, Traefik, le pare-feu, SSH ou les autres conteneurs.
+- **Ne jamais lancer** `docker system prune`, `docker volume prune` ou `docker compose down -v` : des données pourraient être supprimées définitivement.
 
-- [ ] Commander un VPS (ex. Hostinger KVM 1 suffit : 1 vCPU, 4 Go de RAM). Système : **Ubuntu 24.04 LTS**.
-- [ ] Se connecter en SSH avec une **clé SSH** (pas de mot de passe) et créer un utilisateur non root :
-  ```bash
-  adduser goutte && usermod -aG sudo goutte
-  ```
-- [ ] Désactiver la connexion root et l'authentification par mot de passe (`/etc/ssh/sshd_config` : `PermitRootLogin no`, `PasswordAuthentication no`), puis `sudo systemctl restart ssh`.
-- [ ] Pare-feu : n'ouvrir que SSH, HTTP et HTTPS.
-  ```bash
-  sudo ufw allow OpenSSH && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw enable
-  ```
-- [ ] Mises à jour de sécurité automatiques : `sudo apt install unattended-upgrades fail2ban`.
+## Organisation
 
-## 2. Nom de domaine
+```
+Internet ─ HTTPS ─ Traefik (déjà présent) ─ jardin-front ─ réseau privé ─ jardin-api ─ volume « jardin-connecte_data »
+```
 
-- [ ] Dans le DNS de `morgan-bonne.fr` (hPanel Hostinger), ajouter deux enregistrements **A**, `api-goutte` et `admin-goutte` → adresse IP du VPS. **Ne modifier aucun enregistrement existant** (`*`, `jardin`…).
-- [ ] Vérifier : `ping api-goutte.morgan-bonne.fr` répond avec l'IP du VPS.
+- **`jardin-front`** (Caddy) affiche le back-office et transmet les demandes à l'API. Il n'a ni base, ni secret. C'est le seul relié au réseau `coolify`.
+- **`jardin-api`** est seulement sur le réseau privé. Aucun port n'est ouvert directement sur le serveur.
+- Le secret des sessions est dans `~/jardin-connecte/api.env` (accessible uniquement à son propriétaire). Il a été créé sur le serveur et n'est pas dans Git.
 
-## 3. Installer l'API
+Fichiers du projet : [`deploy/vps`](../deploy/vps).
 
-- [ ] Installer Node (même version que le projet) via nvm, et `git`.
-- [ ] Récupérer le code (dépôt privé : ajouter une clé de déploiement GitHub en lecture seule) :
-  ```bash
-  git clone git@github.com:cubixoBG/goutte-a-goutte.git ~/goutte-a-goutte
-  cd ~/goutte-a-goutte/apps/api && npm ci && npm run build
-  ```
-- [ ] Créer le `.env` à partir de `apps/api/.env.example` et le protéger (`chmod 600 .env`). Points importants :
-  - `JWT_SECRET` : nouveau secret long et aléatoire (`openssl rand -base64 48`), **différent** de celui du PC ;
-  - `DATABASE_PATH` : **en dehors du dossier du dépôt** (ex. `/home/goutte/data/goutte.db`), pour qu'un `git pull` ne l'écrase jamais ;
-  - `HOST=127.0.0.1` : seule l'adresse HTTPS de Caddy est accessible depuis Internet ;
-  - `CORS_ORIGINS=https://jardin.morgan-bonne.fr`, seulement si « En direct » est activé. Le back-office n'en a pas besoin avec ce Caddyfile ;
-  - `TRUST_PROXY=true` (l'API est derrière Caddy) ;
-  - `GARDEN_LAT` / `GARDEN_LON` : position du jardin pour la météo.
-- [ ] Service systemd pour que l'API redémarre toute seule : adapter [`apps/api/deploy/goutte-api.service`](../apps/api/deploy/goutte-api.service) (chemin de Node : `which node`), puis :
-  ```bash
-  sudo cp deploy/goutte-api.service /etc/systemd/system/
-  sudo systemctl daemon-reload && sudo systemctl enable --now goutte-api
-  curl http://127.0.0.1:3000/health
-  ```
-- [ ] Back-office :
-  ```bash
-  cd ~/goutte-a-goutte/apps/backoffice && npm ci && npm run build   # sans VITE_API_URL
-  sudo mkdir -p /var/www/goutte-admin && sudo cp -r dist/. /var/www/goutte-admin/
-  ```
+## Mettre à jour
 
-## 4. HTTPS avec Caddy
+Depuis la racine du projet, sous Windows :
 
-Caddy obtient et renouvelle le certificat HTTPS tout seul, et laisse passer les WebSockets sans réglage supplémentaire.
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/deployer-vps.ps1
+```
 
-- [ ] `sudo apt install caddy`
-- [ ] Si Caddy sert déjà d'autres sites, **ne pas remplacer leur configuration** : ajouter seulement les deux blocs de [`apps/api/deploy/Caddyfile`](../apps/api/deploy/Caddyfile). Sinon, copier ce fichier dans `/etc/caddy/Caddyfile`.
-- [ ] Vérifier puis appliquer : `sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy`
+Le script lance les tests de l'API, compile le back-office, envoie les fichiers par SSH (serveur `vps`), puis met à jour les deux conteneurs. La base et un `api.env` existant sont gardés. Il peut y avoir quelques secondes de coupure : **arrêter d'abord la pompe**. Faire aussi une sauvegarde avant une mise à jour qui modifie la base. Avec `-Construire`, il prépare les images sans rien démarrer.
 
-## 5. Vérifier
+## Choisir entre l'API en ligne et l'API du PC
 
-- [ ] `https://api-goutte.morgan-bonne.fr/health` répond.
-- [ ] La documentation Swagger s'ouvre sur `/docs`.
-- [ ] `https://admin-goutte.morgan-bonne.fr` s'ouvre, et la connexion admin fonctionne.
-- [ ] Le temps réel fonctionne en `wss://` (l'appli se met à jour sans rafraîchir).
+C'est `API_URL` dans `apps/gateway/.env` qui décide :
 
-## 6. Comptes et terminal sur le VPS
+| Mode | `API_URL` | `ALLOW_INSECURE_API` |
+|---|---|---|
+| **En ligne** (actuel) | `https://api-jardin.morgan-bonne.fr` | `false` |
+| **Sur le PC** (secours) | `http://127.0.0.1:3000` | `true` |
 
-La base du VPS est neuve : il faut recréer le compte et le terminal.
+Fermer les fenêtres « Goutte » (sauf « Vitrine »), puis lancer `scripts/demarrer-reel.ps1` : il règle aussi l'adresse de l'API dans l'application. **Les deux bases sont séparées** : ce qui est enregistré dans l'une n'apparaît pas dans l'autre. Après un changement de mode, il faut se reconnecter.
 
-- [ ] `npm run user:create` : ton compte (et celui de ton père).
-- [ ] `npm run terminal:create` : note la **clé** (affichée une seule fois) et le **code d'association** `GAG-XXXX-XXXX`.
+**Même avec l'API en ligne, le Pont et la Passerelle tournent sur le PC.** Il doit rester allumé, avec un accès à Internet et au Raspberry. Sinon, les mesures n'arrivent plus et **la pompe ne reçoit plus les ordres d'arrêt** : ne jamais la laisser sans surveillance.
 
-## 7. Rebrancher le Raspberry
+## Vérifier ou dépanner
 
-- [ ] Dans le `.env` de la passerelle sur le Pi :
-  - `API_URL=https://api-goutte.morgan-bonne.fr` ;
-  - `TERMINAL_ID` et `TERMINAL_KEY` : les nouveaux, créés sur le VPS ;
-  - supprimer `ALLOW_INSECURE_API` (inutile en HTTPS).
-- [ ] `sudo systemctl restart goutte-gateway` puis `journalctl -u goutte-gateway -f` : la passerelle doit se connecter et envoyer ses mesures.
-- [ ] Test du sujet : couper le Wi-Fi du Pi, attendre, le rétablir → les mesures en file arrivent quand même.
+```bash
+ssh vps
+cd ~/jardin-connecte
+docker compose ps                            # les 2 services doivent être « Up »
+docker compose logs --tail 50 jardin-api     # peut contenir des adresses IP : ne pas les partager
+docker compose restart jardin-api            # redémarre seulement cette API (pompe arrêtée)
+```
 
-## 8. Rebrancher l'application
+Arrêter le projet sans supprimer ses données : `docker compose stop`. Le relancer : `docker compose up -d`.
 
-- [ ] Dans `apps/mobile/.env.local` : `EXPO_PUBLIC_API_MODE=live` et `EXPO_PUBLIC_API_URL=https://api-goutte.morgan-bonne.fr`.
-- [ ] Refaire le build APK (les variables `EXPO_PUBLIC_*` sont intégrées au moment du build).
-- [ ] Dans l'appli : se connecter, puis Réglages › Connecter un terminal avec le code `GAG-XXXX-XXXX`.
+## Sauvegarder la base
 
-## 9. Sauvegarde et RGPD
+Il n'y a **pas encore de sauvegarde automatique**. Sur le VPS :
 
-- [ ] Sauvegarde quotidienne de la base (cron) :
-  ```bash
-  sqlite3 /home/goutte/data/goutte.db ".backup '/home/goutte/backups/goutte-$(date +%F).db'"
-  ```
-  et suppression des sauvegardes de plus de 7 jours.
-- [ ] Indiquer sur le site vitrine où sont hébergées les données (VPS Hostinger, pays du datacenter) et la durée de conservation (`RETENTION_DAYS`).
+```bash
+cd ~/jardin-connecte
+mkdir -p -m 700 sauvegardes
+docker compose exec -T jardin-api node -e "const D=require('better-sqlite3');const db=new D('/data/goutte.db',{readonly:true});db.backup('/tmp/copie.db').then(()=>{const fs=require('fs');const b=fs.readFileSync('/tmp/copie.db');fs.rmSync('/tmp/copie.db');process.stdout.write(b,()=>process.exit())})" > sauvegardes/goutte-$(date +%F).db
+chmod 600 sauvegardes/*.db && ls -lh sauvegardes
+```
 
-## 10. Pour la soutenance
+Elle contient les comptes : **ne pas la partager ni la mettre dans Git**. Supprimer les sauvegardes devenues inutiles, au plus tard après 90 jours.
 
-- [ ] Ajouter l'URL publique de l'API dans le README et la documentation technique.
-- [ ] Vérifier la démo depuis le réseau de l'IUT, avec le Pi branché en salle.
+## À faire
+
+- [ ] Changer le mot de passe admin s'il a déjà servi ailleurs : la page de connexion est maintenant accessible depuis Internet. Utiliser un mot de passe long et unique.
+- [ ] Au jardin, enregistrer sa position depuis l'application : **Réglages › Utiliser ma position**. `GARDEN_LAT` et `GARDEN_LON` peuvent rester vides.
+- [ ] Configurer Firebase, puis créer l'APK avec `EXPO_PUBLIC_API_URL=https://api-jardin.morgan-bonne.fr` (voir [`apps/mobile/README.md`](../apps/mobile/README.md)).
+- [ ] Vérifier le pays du VPS et le nom de l'hébergeur, puis les ajouter à la partie vie privée du site.
+- [ ] Le jour de la soutenance, tester depuis le réseau de la salle : Raspberry → PC → API en ligne → téléphone.
+- [ ] Plus tard, installer la passerelle sur le Raspberry (voir [`apps/gateway/README.md`](../apps/gateway/README.md)), avec la même adresse et les mêmes identifiants de terminal. **Arrêter d'abord celle du PC.**

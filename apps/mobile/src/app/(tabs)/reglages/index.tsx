@@ -6,6 +6,7 @@ import { api, userMessage, type Terminal } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { confirmLogout } from '@/auth/confirm';
 import { Button } from '@/components/Button';
+import { GardenPosition } from '@/components/GardenPosition';
 import { Icon } from '@/components/Icon';
 import { Card, InfoRow, Screen, ScreenTitle } from '@/components/Layout';
 import { FadeIn } from '@/components/motion';
@@ -54,6 +55,9 @@ export default function SettingsScreen() {
                 devices.reload(); // ses capteurs disparaissent de la liste
               }}
             />
+          ))}
+          {terminals.data?.map((t) => (
+            <GardenPosition key={t.id} terminal={t} onChanged={terminals.reload} />
           ))}
           <Button label="Associer un autre terminal" variant="link" onPress={() => router.push('/reglages/associer')} />
         </>

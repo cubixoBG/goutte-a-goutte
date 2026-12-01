@@ -119,7 +119,7 @@ export async function buildApp(config: Config): Promise<{ app: App; automation: 
   app.get('/health', { schema: { tags: ['système'], summary: 'État du service (sans authentification)' } }, async () => ({ status: 'ok' }));
   registerAccountRoutes(app);
   registerDeviceRoutes(app);
-  registerGardenRoutes(app, automation);
+  registerGardenRoutes(app, automation, config);
   registerTerminalRoutes(app);
   registerTerminalApiRoutes(app, automation);
   registerAdminRoutes(app);

@@ -1,7 +1,7 @@
 // Back-office : droits, comptes, parc, journal et règles « si … alors … ».
 import { randomUUID } from 'node:crypto';
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildApp, type App } from '../src/app.ts';
 import { hashPassword, sha256 } from '../src/auth.ts';
@@ -180,6 +180,113 @@ describe('parc', () => {
     await call('PATCH', `/admin/terminals/${terminalId}`, { ownerId: userId, name: 'Jardin de test' });
     expect(await count()).toBe(3);
     expect((await call('GET', '/admin/terminals')).json()[0]).toMatchObject({ name: 'Jardin de test', ownerId: userId });
+  });
+});
+
+describe('météo du jardin', () => {
+  const url = () => `/terminals/${terminalId}/location`;
+  const weather = async (headers = user) => (await call('GET', '/garden/weather', undefined, headers)).json();
+  const reply = (body: object, status = 200) => vi.fn(async (_url: string) => new Response(JSON.stringify(body), { status }));
+  const good = { current: { temperature_2m: 8.4, weather_code: 61 }, hourly: { precipitation: [0.5, null, 1.5] } };
+
+  it('position : droits, validation, arrondie à environ 1 km, jamais renvoyée ni notée dans le journal', async () => {
+    const neighbour = (await login('voisin-meteo@exemple.fr').catch(() => null))?.status;
+    expect(neighbour).toBe(401);
+    const id = await createUser('voisin-meteo@exemple.fr', 'user');
+    const other = (await login('voisin-meteo@exemple.fr')).headers;
+    const position = { lat: 45.043219, lon: 3.885678 };
+    expect((await call('PUT', url(), position, {} as typeof admin)).statusCode).toBe(401);
+    expect((await call('PUT', url(), position, other)).statusCode).toBe(404);
+    expect((await call('PUT', url(), { lat: 91, lon: 0 }, user)).statusCode).toBe(400);
+    expect((await call('PUT', url(), { ...position, altitude: 1 }, user)).statusCode).toBe(400);
+    expect(await weather()).toEqual({ located: false, weather: null });
+
+    expect((await call('PUT', url(), position, user)).statusCode).toBe(204);
+    expect(db.prepare('SELECT lat, lon FROM terminals WHERE id = ?').get(terminalId)).toEqual({ lat: 45.04, lon: 3.89 });
+    const terminals = await call('GET', '/terminals', undefined, user);
+    expect(terminals.json()[0].hasLocation).toBe(true);
+    const all = terminals.body + (await call('GET', '/admin/terminals')).body + (await call('GET', '/admin/journal')).body;
+    expect(all).not.toMatch(/45\.04|3\.88|3\.89/);
+    expect(all).toContain('Position du jardin enregistrée');
+    await call('DELETE', `/admin/users/${id}`);
+  });
+
+  it('une seule requête pour plusieurs demandes, avec la position arrondie ; l’app ne reçoit que la météo', async () => {
+    const fetchMock = reply(good);
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const results = await Promise.all([weather(), weather(admin), weather()]);
+      for (const r of results) {
+        expect(r).toEqual({ located: true, weather: { rainMm: 2, temperature: 8.4, code: 61, updatedAt: expect.any(String) } });
+      }
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0]![0]).toContain('latitude=45.04&longitude=3.89&');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('arrosage automatique : reporté selon la pluie prévue à la position du jardin', async () => {
+    const other = randomUUID();
+    db.prepare('INSERT INTO terminals (id, name, key_hash, claim_code_hash, created_at, lat, lon) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+      other, 'Pluie', sha256(KEY).toString('hex'), sha256('GAG-PLUI-PLUI').toString('hex'), now(), 48.85, 2.35,
+    );
+    const headers = { authorization: `Terminal ${other}:${KEY}` };
+    const fetchMock = reply(good);
+    vi.stubGlobal('fetch', fetchMock);
+    db.prepare("UPDATE rules SET enabled = 1 WHERE id = 'smart_watering'").run();
+    try {
+      await app.inject({ method: 'POST', url: '/terminal/heartbeat', headers, payload: { pendingEvents: 0, z2mOnline: true } });
+      const soil = { ieee: '0xsol', friendlyName: 'Sol', model: 'SOL', capabilities: [{ name: 'soil_moisture', type: 'numeric', access: 'read' }] };
+      await app.inject({ method: 'PUT', url: '/terminal/devices', headers, payload: { devices: [soil, devices[2]] } });
+      const ts = new Date().toISOString();
+      await app.inject({
+        method: 'POST', url: '/terminal/events', headers,
+        payload: { events: [{ ieee: '0xprise', readings: { state: 'OFF' }, ts }, { ieee: '0xsol', readings: { soil_moisture: 10 }, ts }] },
+      });
+      expect(await automation.nextWatering(other)).toMatchObject({ status: 'postponed', rain: true, water: false });
+      expect(fetchMock.mock.calls.every(([u]) => u.includes('latitude=48.85&longitude=2.35&'))).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      db.prepare("UPDATE rules SET enabled = 0 WHERE id = 'smart_watering'").run();
+      db.prepare('DELETE FROM terminals WHERE id = ?').run(other);
+    }
+  });
+
+  it('météo en panne ou illisible : « indisponible », sans position dans le journal', async () => {
+    for (const [lat, mock] of [[10, reply({}, 500)], [11, reply({ surprise: true })], [12, vi.fn(async () => Promise.reject(new Error('réseau')))]] as const) {
+      await call('PUT', url(), { lat, lon: 20.5 }, user);
+      vi.stubGlobal('fetch', mock);
+      try {
+        expect(await weather()).toEqual({ located: true, weather: null });
+        await weather();
+        expect(mock).toHaveBeenCalledTimes(1); // nouvel essai dans 5 min seulement
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+    const errors = db.prepare("SELECT message FROM journal WHERE type = 'weather.error'").all() as { message: string }[];
+    expect(errors).toHaveLength(3);
+    expect(JSON.stringify(errors)).not.toContain('20.5');
+  });
+
+  it('position supprimée sur demande, à la dissociation et avec le compte', async () => {
+    const saved = () => (db.prepare('SELECT lat FROM terminals WHERE id = ?').get(terminalId) as { lat: number | null }).lat;
+    expect((await call('DELETE', url(), undefined, user)).statusCode).toBe(204);
+    expect(saved()).toBeNull();
+    expect(await weather()).toEqual({ located: false, weather: null });
+
+    await call('PUT', url(), { lat: 1, lon: 2 }, user);
+    await call('DELETE', `/terminals/${terminalId}`, undefined, user);
+    expect(saved()).toBeNull();
+
+    const id = await createUser('proprietaire@exemple.fr', 'user');
+    await call('PATCH', `/admin/terminals/${terminalId}`, { ownerId: id });
+    await call('PUT', url(), { lat: 1, lon: 2 });
+    expect(saved()).toBe(1);
+    await call('DELETE', `/admin/users/${id}`);
+    expect(saved()).toBeNull();
+    await call('PATCH', `/admin/terminals/${terminalId}`, { ownerId: userId });
   });
 });
 

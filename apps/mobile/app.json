@@ -21,6 +21,7 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
+      "blockedPermissions": ["android.permission.ACCESS_FINE_LOCATION"],
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -42,6 +43,15 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "0ccf0dff-3cbb-452a-b13f-0eaaf2caef8d"
+      }
+    },
+    "owner": "morganbo",
+    "updates": {
+      "url": "https://u.expo.dev/0ccf0dff-3cbb-452a-b13f-0eaaf2caef8d"
     }
   }
 }

@@ -102,6 +102,6 @@ export function initialAlerts(): Alert[] {
 
 export function initialTerminals(): Terminal[] {
   return [
-    { id: 'pi-jardin-01', name: 'Terminal du jardin', online: true, lastHeartbeat: ago(0.5), pendingEvents: 0, deviceCount: 3 },
+    { id: 'pi-jardin-01', name: 'Terminal du jardin', online: true, lastHeartbeat: ago(0.5), pendingEvents: 0, deviceCount: 3, hasLocation: false },
   ];
 }

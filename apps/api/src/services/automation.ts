@@ -14,7 +14,7 @@ import { commandPending, pendingStarts, sendDeviceCommand, stopRequests } from '
 import { broadcastTerminalStatus, devicesOfTerminal, findPump, findSoilProbe, isOn, numeric } from './devices.ts';
 import { parseJson } from './json.ts';
 import { keepAlive } from './realtime.ts';
-import { rainNext12h } from './weather.ts';
+import { gardenPosition, getWeather } from './weather.ts';
 
 const OFFLINE_AFTER_MS = 90_000;
 const TICK_MS = 5_000;
@@ -99,10 +99,11 @@ export function createAutomation(config: Config) {
     }
   }
 
-  const rain = async () => (loadRules().smart_watering ? rainNext12h(config.garden) : null);
+  const rain = async (terminalId: string) =>
+    loadRules().smart_watering ? ((await getWeather(gardenPosition(terminalId, config)))?.rainMm ?? null) : null;
 
   async function evaluateTerminal(terminalId: string) {
-    const rainMm = await rain();
+    const rainMm = await rain(terminalId);
     const { input, pump } = buildInput(terminalId, rainMm);
     apply(terminalId, evaluate(input), pump);
   }
@@ -123,14 +124,14 @@ export function createAutomation(config: Config) {
   }
 
   async function monitorTerminal(terminalId: string) {
-    const rainMm = await rain();
+    const rainMm = await rain(terminalId);
     const decision = wateringDecision(buildInput(terminalId, rainMm).input);
     checkAlerts(terminalId, { rainPostponed: decision.rain ? decision.reason : null, pumpStuck: pumpStuck(terminalId) });
   }
 
   /** Décision affichée dans GET /garden/summary. */
   async function nextWatering(terminalId: string) {
-    const rainMm = await rain();
+    const rainMm = await rain(terminalId);
     return wateringDecision(buildInput(terminalId, rainMm).input);
   }
 

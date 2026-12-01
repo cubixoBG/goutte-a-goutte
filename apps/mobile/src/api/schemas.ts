@@ -63,6 +63,13 @@ export const gardenSummarySchema = z.object({
   month: z.object({ waterLiters: z.number().nullable(), energyKwh: z.number().nullable() }),
 });
 
+export const weatherSchema = z.object({
+  located: z.boolean(),
+  weather: z
+    .object({ rainMm: z.number(), temperature: z.number().nullable(), code: z.number().nullable(), updatedAt: isoDate })
+    .nullable(),
+});
+
 export const ruleSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -94,6 +101,7 @@ export const terminalSchema = z.object({
   lastHeartbeat: isoDate,
   pendingEvents: z.number(),
   deviceCount: z.number(),
+  hasLocation: z.boolean(),
 });
 
 export const serverMessageSchema = z.discriminatedUnion('type', [
@@ -131,6 +139,7 @@ export type DeviceState = z.infer<typeof deviceStateSchema>;
 export type StateValue = z.infer<typeof stateValue>;
 export type HistoryPoint = z.infer<typeof historySchema>['points'][number];
 export type GardenSummary = z.infer<typeof gardenSummarySchema>;
+export type GardenWeather = z.infer<typeof weatherSchema>;
 export type Rule = z.infer<typeof ruleSchema>;
 export type Watering = z.infer<typeof wateringSchema>;
 export type Alert = z.infer<typeof alertSchema>;

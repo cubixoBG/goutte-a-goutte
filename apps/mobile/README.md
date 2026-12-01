@@ -24,6 +24,10 @@ Scannez le QR code affiché avec Expo Go. Le téléphone et le PC doivent être 
 
 Les deux modes partagent la même interface (`src/api/client.ts`) : passer en live ne demande aucune modification du code.
 
+## Météo
+
+Au jardin, aller dans **Réglages › Utiliser ma position**. La position est lue une seule fois, arrondie à environ 1 km, puis enregistrée pour ce terminal. L'accueil affiche ensuite la météo **du jardin**, même quand le téléphone est ailleurs. La règle d'arrosage automatique tient compte de la pluie prévue. La position peut être modifiée ou supprimée au même endroit ([ADR 0013](../../Docs/ADR/0013-meteo-et-position.md)).
+
 ## Notifications push
 
 **Réglages › Démonstration › Tester les alertes** (admin) : des valeurs fictives passent dans les vraies règles d'alerte de l'API. Après environ 5 s, l'alerte arrive dans l'app et le téléphone affiche une notification, **même dans Expo Go**, car il la programme lui-même (Android peut la retarder un peu). Ces valeurs ne sont pas enregistrées comme mesures et ne peuvent pas démarrer la pompe.

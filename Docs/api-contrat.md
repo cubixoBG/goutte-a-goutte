@@ -74,6 +74,7 @@ Le jeton push est un `ExponentPushToken[...]` : l'API l'utilise pour envoyer les
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
 | GET | `/garden/summary` | – | `200 GardenSummary` |
+| GET | `/garden/weather` | – | `200 { located: boolean, weather: { rainMm, temperature: number \| null, code: number \| null, updatedAt } \| null }` |
 | GET | `/rules` | – | `200 { id, name, description, enabled, category: 'watering' \| 'alert', params }[]` |
 | PATCH | `/rules/:id` | `{ enabled?: boolean, params?: Record<string, number> }` | `200` règle mise à jour · `403` `params` sans être admin · `400` seuil inconnu ou invalide |
 | GET | `/watering-history?limit=20` | – | `200 { id, startedAt, durationMin, mode: 'auto' \| 'manual', waterLiters: number \| null }[]` |
@@ -139,13 +140,16 @@ type CustomRule = {
 
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
-| GET | `/terminals` | – | `200 { id, name, online, lastHeartbeat, pendingEvents, deviceCount }[]` |
+| GET | `/terminals` | – | `200 { id, name, online, lastHeartbeat, pendingEvents, deviceCount, hasLocation }[]` |
 | POST | `/terminals/claim` | `{ code, name }` | `201 Terminal` · `404`/`409` code inconnu ou déjà utilisé |
-| DELETE | `/terminals/:id` | – | `204` |
+| DELETE | `/terminals/:id` | – | `204` (supprime aussi sa position) |
+| PUT | `/terminals/:id/location` | `{ lat, lon }` | `204` ; arrondie à deux décimales (environ 1 km) |
+| DELETE | `/terminals/:id/location` | – | `204` |
 | POST | `/terminals/:id/demo-alerts` | `DemoValues` (admin) | `202 { delaySeconds: 5, alerts: { kind, title, message }[] }` |
 | DELETE | `/terminals/:id/demo-alerts` | – (admin) | `204` |
 
 - `demo-alerts` (démonstration) : les valeurs passent dans les vraies règles d'alerte, sans attendre leurs durées. 5 s plus tard, les alertes (« Démo : … ») sont enregistrées, envoyées en temps réel et en push aux comptes qui voient le terminal. Les valeurs ne sont pas enregistrées comme mesures et n'atteignent ni le moteur d'arrosage ni la pompe. Une alerte désactivée ne se déclenche pas. `DELETE` n'efface que les alertes de démonstration. `DemoValues` : `airTemperature` (−30 à 60), `airHumidity`, `soilMoisture`, `battery` (0 à 100), et les booléens `sensorOffline`, `terminalOffline`, `pumpStuck`, `rainPostponed`, `wateringDone` ; tous sont obligatoires.
+- Position : utilisée seulement pour la météo, jamais renvoyée ni écrite dans le journal. `hasLocation` indique si elle est enregistrée. `/garden/weather` renvoie `weather: null` si la météo est indisponible ; `rainMm` = pluie prévue sur 12 h, `code` = code météo WMO. Afficher un lien vers Open-Meteo avec ces données.
 - `code` : inscrit sous le boîtier, format `GAG-XXXX-XXXX` (majuscules et chiffres).
 - `name` : 1 à 40 caractères.
 

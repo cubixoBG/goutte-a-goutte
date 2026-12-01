@@ -223,7 +223,7 @@
           <li class="mid"><h3>API</h3><p>Comptes, données, règles et alertes</p><span class="link">HTTPS et WebSocket</span></li>
           <li><h3>Interfaces</h3><p>Application mobile, back-office et site vitrine</p></li>
         </ol>
-        <figcaption>Architecture prévue. Les commandes de la pompe font le chemin inverse. Dans le prototype actuel, la passerelle fonctionne sur l’ordinateur de développement, pas encore sur le Raspberry Pi.</figcaption>
+        <figcaption>Architecture prévue. Les commandes de la pompe font le chemin inverse. Dans le prototype actuel, l’API est en ligne, mais la passerelle fonctionne sur l’ordinateur de développement, pas encore sur le Raspberry Pi.</figcaption>
       </figure>
 
       <div class="grid two">
@@ -281,9 +281,9 @@
         <ul class="list">
           <li><b>Compte :</b> nom, adresse e-mail, rôle et mot de passe haché. Si les notifications sont activées, un identifiant de notification du téléphone. Ils servent à se connecter et à recevoir les alertes.</li>
           <li><b>Jardin :</b> mesures, appareils, arrosages, alertes et journal technique. Le journal peut contenir l’identifiant interne d’un compte, par exemple lors d’une connexion. Les arrosages et les ouvertures d’un portillon peuvent révéler des habitudes : leur accès est limité aux comptes autorisés, et le capteur d’ouverture peut être désactivé.</li>
-          <li><b>Conservation :</b> par défaut, les mesures, le journal, les alertes et les arrosages terminés sont supprimés automatiquement après 90 jours. Les comptes sont gardés jusqu’à leur suppression par un administrateur.</li>
-          <li><b>Services extérieurs :</b> si la météo est activée, les coordonnées du jardin sont envoyées à Open-Meteo. Si les notifications envoyées par le serveur sont activées, leur contenu passe par Expo, puis par Google sur Android.</li>
-          <li><b>Hébergement :</b> ce site est hébergé par Hostinger. L’API du prototype fonctionne sur l’ordinateur de développement, en France. Elle n’est pas encore en ligne.</li>
+          <li><b>Conservation :</b> par défaut, les mesures, le journal, les alertes et les arrosages terminés sont supprimés automatiquement après 90 jours. Les comptes sont gardés jusqu’à leur suppression par un administrateur. La position du jardin est gardée jusqu’à sa suppression dans l’application, la dissociation du terminal ou la suppression du compte associé à ce terminal.</li>
+          <li><b>Services extérieurs :</b> si vous enregistrez la position du jardin, elle est envoyée à Open-Meteo pour obtenir la météo. Elle est lue une seule fois avec votre accord, puis arrondie à environ 1 km : le téléphone n’est pas suivi. Si les notifications envoyées par le serveur sont activées, leur contenu passe par Expo, puis par Google sur Android.</li>
+          <li><b>Hébergement :</b> ce site est hébergé par Hostinger. L’API, sa base de données et le back-office sont sur un autre serveur, loué pour plusieurs projets. Ils fonctionnent dans des conteneurs séparés. Les échanges avec eux passent en HTTPS.</li>
           <li><b>Ce site :</b> il n’utilise ni cookie ni outil de suivi, et ses polices sont hébergées avec lui. Hostinger peut recevoir des données de connexion, comme l’adresse IP. Si le bloc « En direct » est activé, votre navigateur contacte aussi l’API, qui ne publie ni le nom, ni l’adresse du jardin, ni les horaires d’arrosage.</li>
         </ul>
       </details>

@@ -1,0 +1,68 @@
+# API et back-office sur un VPS partagé (Docker + Traefik de Coolify). Explications : Docs/ADR/0012-hebergement-vps.md
+# - aucun port ouvert directement sur le serveur : les visites passent par Traefik ;
+# - l'API n'est que sur son réseau privé : elle n'a pas accès aux réseaux Docker des autres services ;
+# - seul jardin-front (sans donnée ni secret) est relié au réseau de Traefik.
+name: jardin-connecte
+
+x-limites: &limites
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  pids_limit: 100
+  logging:
+    driver: json-file
+    options: { max-size: 5m, max-file: '3' }
+
+services:
+  jardin-api:
+    <<: *limites
+    build: ./api
+    image: jardin-api
+    env_file: api.env # JWT_SECRET, créé sur le serveur, jamais dans Git
+    environment:
+      HOST: 0.0.0.0 # à l'intérieur du conteneur seulement
+      PORT: '3000'
+      DATABASE_PATH: /data/goutte.db
+      TRUST_PROXY: 'true'
+      CORS_ORIGINS: https://jardin.morgan-bonne.fr
+    volumes: ['data:/data']
+    tmpfs: [/tmp]
+    networks: [prive]
+    mem_limit: 384m
+    cpus: 0.5
+
+  jardin-front:
+    <<: *limites
+    build: ./front
+    image: jardin-front
+    user: '1000:1000'
+    cap_add: [NET_BIND_SERVICE] # sans ce droit, le programme Caddy de l'image refuse de démarrer
+    depends_on:
+      jardin-api: { condition: service_healthy }
+    networks: [prive, coolify]
+    mem_limit: 96m
+    cpus: 0.25
+    labels:
+      # Lu automatiquement par Traefik : rien à modifier ni à redémarrer de son côté. Noms propres à ce projet.
+      traefik.enable: 'true'
+      traefik.docker.network: coolify
+      traefik.http.routers.jardin-connecte.rule: Host(`api-jardin.morgan-bonne.fr`) || Host(`admin-jardin.morgan-bonne.fr`)
+      traefik.http.routers.jardin-connecte.entrypoints: https
+      traefik.http.routers.jardin-connecte.tls.certresolver: letsencrypt
+      traefik.http.routers.jardin-connecte.service: jardin-connecte
+      traefik.http.routers.jardin-connecte-http.rule: Host(`api-jardin.morgan-bonne.fr`) || Host(`admin-jardin.morgan-bonne.fr`)
+      traefik.http.routers.jardin-connecte-http.entrypoints: http
+      traefik.http.routers.jardin-connecte-http.middlewares: jardin-connecte-https
+      traefik.http.routers.jardin-connecte-http.service: jardin-connecte
+      traefik.http.middlewares.jardin-connecte-https.redirectscheme.scheme: https
+      traefik.http.middlewares.jardin-connecte-https.redirectscheme.permanent: 'true'
+      traefik.http.services.jardin-connecte.loadbalancer.server.port: '8080'
+
+networks:
+  prive: {}
+  coolify: { external: true } # réseau existant, jamais créé ni supprimé par ce fichier
+
+volumes:
+  data: {} # base SQLite

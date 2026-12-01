@@ -132,6 +132,7 @@ const JOURNAL: Record<string, string> = {
   'rule.triggered': 'Règle déclenchée',
   'rule.updated': 'Règle modifiée',
   'terminal.connected': 'Passerelle connectée',
+  'terminal.location': 'Position du jardin',
   'terminal.offline': 'Raspberry hors ligne',
   'terminal.online': 'Raspberry en ligne',
   'terminal.permit_join': 'Appairage ouvert',

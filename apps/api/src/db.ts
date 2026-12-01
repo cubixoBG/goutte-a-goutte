@@ -156,6 +156,11 @@ const migrations = [
     created_at TEXT NOT NULL
   );
   `,
+  // Position du jardin pour la météo, arrondie à environ 1 km. Jamais renvoyée par l'API.
+  `
+  ALTER TABLE terminals ADD COLUMN lat REAL;
+  ALTER TABLE terminals ADD COLUMN lon REAL;
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true }) as number;

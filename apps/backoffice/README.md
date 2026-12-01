@@ -22,7 +22,7 @@ npm install
 npm run dev        # http://localhost:5174
 ```
 
-Sous Windows, une fois toutes les briques installées, `scripts/demarrer-reel.ps1` lance aussi le back-office. Vite transmet les appels `/api` à `http://localhost:3000` : il n'y a pas d'adresse IP à changer avec le Wi-Fi. Le serveur de développement n'est accessible que depuis cet ordinateur : pour tester sur une vraie tablette, il faut la version en ligne.
+Sous Windows, une fois toutes les briques installées, `scripts/demarrer-reel.ps1` lance aussi le back-office si l'API tourne sur le PC. Avec l'API en ligne, utiliser https://admin-jardin.morgan-bonne.fr. Vite transmet les appels `/api` à `http://localhost:3000` : il n'y a pas d'adresse IP à changer avec le Wi-Fi. Le serveur de développement n'est accessible que depuis cet ordinateur : pour tester sur une vraie tablette, il faut la version en ligne.
 
 | Commande | Rôle |
 |---|---|
@@ -56,7 +56,7 @@ Sous Windows, une fois toutes les briques installées, `scripts/demarrer-reel.ps
 
 ## Mise en ligne
 
-Le plus simple est le VPS : Caddy sert le back-office et transmet `/api` à l'API (voir [`Docs/a-faire-vps.md`](../../Docs/a-faire-vps.md)). Laisser alors `VITE_API_URL` vide. Sur un autre hébergement, la remplir avec l'adresse HTTPS de l'API, ajouter l'adresse du back-office à `CORS_ORIGINS` et reprendre les en-têtes de sécurité, en autorisant dans la CSP les adresses `https://` et `wss://` de l'API (`connect-src`).
+Il est en ligne sur https://admin-jardin.morgan-bonne.fr et se met à jour avec `scripts/deployer-vps.ps1`. Caddy sert le back-office et transmet `/api` à l'API (voir [`Docs/a-faire-vps.md`](../../Docs/a-faire-vps.md)). Laisser alors `VITE_API_URL` vide. Sur un autre hébergement, la remplir avec l'adresse HTTPS de l'API, ajouter l'adresse du back-office à `CORS_ORIGINS` et reprendre les en-têtes de sécurité, en autorisant dans la CSP les adresses `https://` et `wss://` de l'API (`connect-src`).
 
 ## Vérifications du 1er décembre 2026
 

@@ -16,7 +16,7 @@ Une fonctionnalité non montrée en direct vaut 0 : mieux vaut montrer peu de ch
 
 ### 15 minutes avant
 - [ ] Brancher le PC sur secteur et désactiver sa mise en veille.
-- [ ] Fermer les anciennes fenêtres « Goutte », puis lancer `scripts/demarrer-reel.ps1`. Garder ses 5 fenêtres ouvertes.
+- [ ] Fermer les anciennes fenêtres « Goutte », puis lancer `scripts/demarrer-reel.ps1`. Garder toutes ses fenêtres ouvertes. Avec l'API en ligne, il y en a 3 : Pont, Passerelle et Expo. Le PC doit avoir accès au Raspberry **et à Internet**.
 - [ ] Ouvrir dans Expo Go l'adresse affichée par le script, puis **se connecter avec le compte admin**. Ne pas montrer le mot de passe.
 - [ ] Brancher la pompe sur sa prise et prévoir assez d'eau. **Garder la prise et les branchements au sec**, et pouvoir débrancher la pompe facilement.
 - [ ] Dans **Arrosage**, la démarrer et l'arrêter une fois. Vérifier que la règle d'arrosage automatique est désactivée.
@@ -88,7 +88,7 @@ Mettre la sonde dans un pot de terre **plus humide ou plus sèche** que là où 
 | Pas de notification | Regarder le volet des notifications, puis **Alertes › Dernières alertes**. |
 | « Aucune alerte » | Vérifier que l'air est à 0 °C (à 5 °C, il n'y a pas d'alerte) et que « Risque de gel » est activé. |
 | Le bouton de démonstration n'apparaît pas | Se déconnecter, puis se reconnecter avec le compte admin. |
-| Toutes les valeurs sont en N/A | Vérifier le Wi-Fi du téléphone et les fenêtres API, Pont et Passerelle, puis le Raspberry. |
+| Toutes les valeurs sont en N/A | Vérifier Internet sur le téléphone et le PC, puis https://api-jardin.morgan-bonne.fr/health, les fenêtres Pont et Passerelle, et le Raspberry. |
 | L'app ne s'ouvre plus | Vérifier la fenêtre Expo, puis passer à la vidéo de secours en disant que c'est un enregistrement. |
 
 **Ne pas débrancher le Raspberry pendant les 5 minutes :** l'alerte n'arrive qu'après 5 minutes et le redémarrage prend du temps. Pour le montrer, présenter une vidéo ou une alerte « Raspberry hors ligne » déjà reçue, en précisant quand le test a été fait.
@@ -111,7 +111,7 @@ Cette démo ne couvre que l'application. Le sujet demande aussi :
 - [ ] **un essai de la pompe de plus de 30 secondes**, sous surveillance et avec assez d'eau. Pendant les essais courts, la prise a mesuré jusqu'à 0,06 A, mais toujours 0 W. Si elle reste sous 2 W pendant 30 secondes, l'API coupera la pompe en pensant qu'elle tourne à sec. Vérifier aussi l'arrêt automatique à la fin de la durée choisie ;
 - [ ] **au moins 3 types de capteurs** : le capteur d'ouverture a été réactivé, en plus de l'air et du sol. Vérifier que ses vraies mesures arrivent ;
 - [ ] **l'appairage en direct d'un capteur jamais appairé**, depuis **Parc › Appairer un capteur**. Répéter avec un autre capteur que celui gardé pour l'oral. Un appareil désactivé n'apparaît pas dans l'app : le réactiver dans **Parc** ;
-- [ ] **le back-office** (http://localhost:5174) : il est développé. Répéter **une règle créée en direct → une alerte** avec un vrai capteur. Cette étape n'est pas dans le déroulé ci-dessus : réduire les étapes 2 à 4 pour l'ajouter sans dépasser 5 minutes ;
+- [ ] **le back-office** (https://admin-jardin.morgan-bonne.fr) : il est développé. Répéter **une règle créée en direct → une alerte** avec un vrai capteur. Cette étape n'est pas dans le déroulé ci-dessus : réduire les étapes 2 à 4 pour l'ajouter sans dépasser 5 minutes ;
 - [ ] **le site vitrine** : il est sur https://jardin.morgan-bonne.fr, mais il reste à ajouter la vidéo ;
 - [ ] **une version installée de l'app** (development build) et les notifications envoyées par l'API. Expo Go ne suffit pas pour cette partie ;
 - [ ] **la passerelle sur le Raspberry**, et non sur le PC ;

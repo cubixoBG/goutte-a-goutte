@@ -14,11 +14,13 @@ import {
   terminalSchema,
   userSchema,
   wateringSchema,
+  weatherSchema,
   type Alert,
   type DemoResult,
   type DemoValues,
   type Device,
   type GardenSummary,
+  type GardenWeather,
   type HistoryPoint,
   type Period,
   type Rule,
@@ -39,6 +41,7 @@ export interface ApiClient {
   getHistory(deviceId: string, capability: string, period: Period): Promise<HistoryPoint[]>;
   sendCommand(deviceId: string, capability: string, value: StateValue, durationMin?: number): Promise<string>;
   getGardenSummary(): Promise<GardenSummary>;
+  getWeather(): Promise<GardenWeather>;
   getRules(): Promise<Rule[]>;
   setRuleEnabled(id: string, enabled: boolean): Promise<Rule>;
   getWateringHistory(): Promise<Watering[]>;
@@ -46,6 +49,8 @@ export interface ApiClient {
   getTerminals(): Promise<Terminal[]>;
   claimTerminal(code: string, name: string): Promise<Terminal>;
   deleteTerminal(id: string): Promise<void>;
+  setLocation(terminalId: string, position: { lat: number; lon: number }): Promise<void>;
+  deleteLocation(terminalId: string): Promise<void>;
   triggerDemo(terminalId: string, values: DemoValues): Promise<DemoResult>;
   clearDemo(terminalId: string): Promise<void>;
 }
@@ -74,6 +79,7 @@ export const liveClient: ApiClient = {
     (await request(`/devices/${enc(id)}/commands`, commandResponseSchema, { method: 'POST', body: { capability, value, durationMin } }))
       .commandId,
   getGardenSummary: () => request('/garden/summary', gardenSummarySchema),
+  getWeather: () => request('/garden/weather', weatherSchema),
   getRules: () => request('/rules', z.array(ruleSchema)),
   setRuleEnabled: (id, enabled) => request(`/rules/${enc(id)}`, ruleSchema, { method: 'PATCH', body: { enabled } }),
   getWateringHistory: () => request('/watering-history?limit=20', z.array(wateringSchema)),
@@ -81,6 +87,8 @@ export const liveClient: ApiClient = {
   getTerminals: () => request('/terminals', z.array(terminalSchema)),
   claimTerminal: (code, name) => request('/terminals/claim', terminalSchema, { method: 'POST', body: { code, name } }),
   deleteTerminal: (id) => request(`/terminals/${enc(id)}`, null, { method: 'DELETE' }),
+  setLocation: (id, position) => request(`/terminals/${enc(id)}/location`, null, { method: 'PUT', body: position }),
+  deleteLocation: (id) => request(`/terminals/${enc(id)}/location`, null, { method: 'DELETE' }),
   triggerDemo: (id, values) => request(`/terminals/${enc(id)}/demo-alerts`, demoResultSchema, { method: 'POST', body: values }),
   clearDemo: (id) => request(`/terminals/${enc(id)}/demo-alerts`, null, { method: 'DELETE' }),
 };

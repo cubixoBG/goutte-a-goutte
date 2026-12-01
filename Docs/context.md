@@ -78,4 +78,5 @@ A Terminal 20 · B API/back-office 20 · C App mobile 20 · D Vitrine 10 · E Qu
 - **App** : Expo en APK, development build (ADR 0003).
 - **Site vitrine** : HTML/CSS + Vite (ADR 0010).
 - **Back-office** : React + TypeScript + Vite (ADR 0011), avec des règles « si… alors… » créées dans l'interface.
+- **Hébergement (2026-12-01)** : API `api-jardin.morgan-bonne.fr` et back-office `admin-jardin.morgan-bonne.fr`, isolés sur un VPS partagé (ADR 0012). La passerelle tourne encore sur le PC. Pas d'accès au Raspberry avant la présentation.
 - **[À DÉCIDER]** règle phare. Suivi des questions ouvertes : `A-DEMANDER-DEMAIN.md`.

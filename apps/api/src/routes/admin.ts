@@ -185,7 +185,11 @@ export function registerAdminRoutes(app: App) {
   app.delete('/admin/users/:id', { schema: { tags, summary: 'Supprime un compte', params: idParams }, preHandler }, async (request, reply) => {
     const { id } = request.params;
     if (id === request.user.id) throw httpError(409, 'Vous ne pouvez pas supprimer votre propre compte.');
-    if (!db.prepare('DELETE FROM users WHERE id = ?').run(id).changes) throw httpError(404);
+    const deleted = db.transaction(() => {
+      db.prepare('UPDATE terminals SET lat = NULL, lon = NULL WHERE owner_id = ?').run(id); // la position de son jardin aussi
+      return db.prepare('DELETE FROM users WHERE id = ?').run(id).changes;
+    })();
+    if (!deleted) throw httpError(404);
     closeUserClients(id);
     journal('user.deleted', `Compte ${id} supprimé par ${request.user.id}`);
     return reply.code(204).send();

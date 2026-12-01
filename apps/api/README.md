@@ -81,6 +81,10 @@ Calculées toutes les 5 s dans `src/rules/alerts.ts` (fonctions pures), état ga
 
 Pour la température et l'humidité, une mesure de plus de 3 h ou un capteur hors ligne compte comme « inconnu » : ni alerte, ni retour à la normale.
 
+## Météo
+
+L'API demande à Open-Meteo le temps actuel et la pluie prévue sur 12 h, à partir de la position enregistrée dans l'app (arrondie à environ 1 km, jamais renvoyée). Les données servent à l'accueil de l'app et à la règle d'arrosage. Elles sont gardées 30 min, ou 5 min après un échec : `src/services/weather.ts` ([ADR 0013](../../Docs/ADR/0013-meteo-et-position.md)).
+
 ## Règles du back-office
 
 Les administrateurs créent des règles « si… alors… » dans le [back-office](../backoffice/README.md). Elles s'appliquent sans redémarrer l'API. Format et conditions : `src/rules/custom.ts` (fonctions pures). Vérifications et actions : `src/services/custom-rules.ts` ([ADR 0011](../../Docs/ADR/0011-back-office.md)).
@@ -88,6 +92,10 @@ Les administrateurs créent des règles « si… alors… » dans le [back-offic
 ## Conservation des données
 
 Au démarrage puis toutes les 24 h, l'API supprime les mesures, le journal, les alertes et les arrosages terminés de plus de `RETENTION_DAYS` jours (90 par défaut). Les comptes restent jusqu'à leur suppression dans le back-office.
+
+## API en ligne
+
+Elle est sur https://api-jardin.morgan-bonne.fr, dans un conteneur isolé ([guide](../../Docs/a-faire-vps.md)). `npm run device:disable` et les autres commandes lancées sur le PC agissent sur la base **du PC**, pas sur celle en ligne. Pour la version en ligne, utiliser le back-office.
 
 ## Déploiement (tout hébergeur Node.js)
 

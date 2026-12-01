@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { App } from '../app.ts';
 import { authenticate, httpError } from '../auth.ts';
+import type { Config } from '../config.ts';
 import { db } from '../db.ts';
 import { allParams, describeRule } from '../rules/alerts.ts';
 import { ruleParams } from '../rules/engine.ts';
@@ -10,6 +11,8 @@ import { parseJson } from '../services/json.ts';
 import { alertSchema, idParams, limitQuery, ruleSchema } from '../schemas.ts';
 import type { Automation } from '../services/automation.ts';
 import { findAirSensor, findPump, findSoilProbe, numeric, visibleDevices } from '../services/devices.ts';
+import { gardenPosition, getWeather } from '../services/weather.ts';
+import { listTerminals } from './terminals.ts';
 
 const tags = ['jardin'];
 // Filtre SQL réutilisé : terminaux visibles par l'utilisateur (paramètres : rôle, id).
@@ -22,6 +25,11 @@ const summarySchema = z.object({
   ideal: z.object({ min: z.number(), max: z.number() }),
   nextWatering: z.object({ status: z.enum(['scheduled', 'postponed', 'none']), reason: z.string().nullable() }),
   month: z.object({ waterLiters: z.number().nullable(), energyKwh: z.number().nullable() }),
+});
+const weatherSchema = z.object({
+  located: z.boolean(),
+  /** null = météo indisponible. `code` : code météo WMO. */
+  weather: z.object({ rainMm: z.number(), temperature: z.number().nullable(), code: z.number().nullable(), updatedAt: z.string() }).nullable(),
 });
 const wateringSchema = z.object({
   id: z.string(),
@@ -55,7 +63,7 @@ function monthEnergy(deviceId: string, since: string): number | null {
   return Math.round((last >= first ? last - first : last) * 1000) / 1000;
 }
 
-export function registerGardenRoutes(app: App, automation: Automation) {
+export function registerGardenRoutes(app: App, automation: Automation, config: Config) {
   const auth = authenticate(app);
 
   app.get('/garden/summary', { schema: { tags, summary: 'Résumé du jardin', response: { 200: summarySchema } }, preHandler: auth }, async (request) => {
@@ -82,6 +90,18 @@ export function registerGardenRoutes(app: App, automation: Automation) {
       month: { waterLiters: water.liters ?? 0, energyKwh: pump ? monthEnergy(pump.device.id, monthStart) : null },
     };
   });
+
+  app.get(
+    '/garden/weather',
+    { schema: { tags, summary: 'Météo du jardin (position jamais renvoyée)', response: { 200: weatherSchema } }, preHandler: auth },
+    async (request) => {
+      // Même jardin que le résumé ; à défaut, le premier terminal visible.
+      const devices = visibleDevices(request.user);
+      const terminalId = (findSoilProbe(devices) ?? findPump(devices)?.device)?.terminalId ?? listTerminals(request.user)[0]?.id;
+      const position = terminalId ? gardenPosition(terminalId, config) : null;
+      return { located: position !== null, weather: await getWeather(position) };
+    },
+  );
 
   app.get('/rules', { schema: { tags, summary: 'Règles automatiques', response: { 200: z.array(ruleSchema) } }, preHandler: auth }, async () =>
     (db.prepare(`SELECT ${RULE_COLUMNS} FROM rules ORDER BY rowid`).all() as RuleRow[]).map(toRule),

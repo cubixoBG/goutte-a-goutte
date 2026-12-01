@@ -12,6 +12,7 @@ import { FadeIn, PulseDot } from '@/components/motion';
 import { PumpControl } from '@/components/PumpControl';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { Txt, type } from '@/components/Txt';
+import { WeatherCard } from '@/components/WeatherCard';
 import { findAirSensor, findPump, findSoilProbe, has, isPumpOn, numeric } from '@/live/garden';
 import { useLiveData } from '@/live/LiveDataProvider';
 import { useQuery } from '@/hooks/useQuery';
@@ -133,6 +134,8 @@ export default function GardenScreen() {
                 </View>
               </FadeIn>
             )}
+
+            <WeatherCard reachable={reachable} />
 
             <FadeIn delay={200} style={styles.measures}>
               <MeasureTile label="Température de l’air" value={numeric(air, 'temperature')} seen={air?.lastSeen} unit="°C" icon="thermo" tint={colors.terraPale} color={colors.terraDark} />

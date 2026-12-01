@@ -6,17 +6,20 @@ import { authenticate, canSeeTerminal, httpError, requireAdmin, sha256 } from '.
 import { db, journal } from '../db.ts';
 import { idParams, terminalSchema, type Role } from '../schemas.ts';
 import { sendToTerminal } from '../services/realtime.ts';
+import { roundPosition } from '../services/weather.ts';
 
 const claimBody = z.object({
   code: z.string().regex(/^GAG-[A-Z0-9]{4}-[A-Z0-9]{4}$/),
   name: z.string().trim().min(1).max(40),
 });
+const locationBody = z.strictObject({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
 const tags = ['terminaux'];
 
 const SELECT = `SELECT t.id, t.name, t.online, COALESCE(t.last_heartbeat, t.created_at) AS lastHeartbeat, t.pending_events AS pendingEvents,
+  t.lat IS NOT NULL AS hasLocation,
   (SELECT COUNT(*) FROM devices d WHERE d.terminal_id = t.id AND d.disabled = 0) AS deviceCount FROM terminals t`;
-type Row = { id: string; name: string; online: number; lastHeartbeat: string; pendingEvents: number; deviceCount: number };
-const toTerminal = (r: Row) => ({ ...r, online: r.online === 1 });
+type Row = { id: string; name: string; online: number; lastHeartbeat: string; pendingEvents: number; deviceCount: number; hasLocation: number };
+const toTerminal = (r: Row) => ({ ...r, online: r.online === 1, hasLocation: r.hasLocation === 1 });
 
 export const listTerminals = (user: { id: string; role: Role }) =>
   (db.prepare(`${SELECT} WHERE ? = 'admin' OR t.owner_id = ? ORDER BY t.created_at`).all(user.role, user.id) as Row[]).map(toTerminal);
@@ -50,8 +53,33 @@ export function registerTerminalRoutes(app: App) {
 
   app.delete('/terminals/:id', { schema: { tags, summary: 'Dissocie un terminal de son compte', params: idParams }, preHandler: auth }, async (request, reply) => {
     if (!canSeeTerminal(request.user, request.params.id)) throw httpError(404);
-    db.prepare('UPDATE terminals SET owner_id = NULL WHERE id = ?').run(request.params.id);
+    db.prepare('UPDATE terminals SET owner_id = NULL, lat = NULL, lon = NULL WHERE id = ?').run(request.params.id);
     journal('terminal.released', `Terminal dissocié par l'utilisateur ${request.user.id}`, request.params.id);
+    return reply.code(204).send();
+  });
+
+  app.put(
+    '/terminals/:id/location',
+    {
+      schema: { tags, summary: 'Enregistre la position du jardin pour la météo (arrondie à environ 1 km)', params: idParams, body: locationBody },
+      preHandler: auth,
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      if (!canSeeTerminal(request.user, id)) throw httpError(404);
+      const { lat, lon } = roundPosition(request.body); // arrondie ici aussi : on ne dépend pas de l'app
+      db.prepare('UPDATE terminals SET lat = ?, lon = ? WHERE id = ?').run(lat, lon, id);
+      journal('terminal.location', 'Position du jardin enregistrée', id);
+      return reply.code(204).send();
+    },
+  );
+
+  app.delete('/terminals/:id/location', { schema: { tags, summary: 'Supprime la position du jardin', params: idParams }, preHandler: auth }, async (request, reply) => {
+    const { id } = request.params;
+    if (!canSeeTerminal(request.user, id)) throw httpError(404);
+    db.prepare('UPDATE terminals SET lat = NULL, lon = NULL WHERE id = ?').run(id);
+    journal('terminal.location', 'Position du jardin supprimée', id);
     return reply.code(204).send();
   });
 
