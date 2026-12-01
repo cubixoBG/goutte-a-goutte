@@ -14,6 +14,7 @@ const envSchema = z.object({
   GARDEN_LAT: optionalNumber,
   GARDEN_LON: optionalNumber,
   PUMP_FLOW_L_PER_MIN: z.coerce.number().positive().default(1.2),
+  PUBLIC_TERMINAL_ID: z.string().default(''),
   RETENTION_DAYS: z.coerce.number().int().positive().default(90),
   LOG_LEVEL: z.string().default('info'),
 });

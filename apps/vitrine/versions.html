@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Versions de l’application | Goutte à Goutte</title>
+  <meta name="description" content="Suivez l’avancement de l’application Android Goutte à Goutte : version en cours, installation et étapes du développement.">
+  <meta name="theme-color" content="#A9D6EA">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="Goutte à Goutte">
+  <meta property="og:title" content="Versions de l’application Goutte à Goutte">
+  <meta property="og:description" content="La version en cours, l’installation et les étapes du développement.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+
+  <header class="hero page-hero">
+    <svg class="landscape" viewBox="0 0 1440 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <path d="M0 130C260 80 480 110 720 125S1140 90 1440 105V220H0Z" fill="#A9CDB0"/>
+      <path d="M0 170C300 130 560 155 820 165S1220 145 1440 150V220H0Z" fill="#6FA383"/>
+      <g transform="translate(1395 165)"><g class="plant"><path d="M0 0V-50" stroke="#2D5A40" stroke-width="5" stroke-linecap="round"/><path d="M0-26C-20-31-27-47-24-54-8-50 0-41 0-26Z" fill="#3F7A5A"/><path d="M0-38C17-43 25-58 22-65 8-61 0-52 0-38Z" fill="#4E8C68"/></g></g>
+    </svg>
+    <nav class="nav wrap" aria-label="Navigation principale">
+      <a class="brand" href="./"><img src="/favicon.svg" alt="" width="40" height="40">Goutte à Goutte</a>
+      <div class="nav-links">
+        <a href="./">Accueil</a>
+        <a href="./versions.html" aria-current="page">Versions</a>
+      </div>
+      <div class="nav-actions"><a class="btn small dark" href="#telecharger">Télécharger</a></div>
+    </nav>
+    <div class="page-title wrap">
+      <p class="eyebrow">Application Android</p>
+      <h1>Versions de l’application</h1>
+      <p class="lead">Suivez la version en cours et les étapes du développement.</p>
+    </div>
+  </header>
+
+  <main id="contenu" class="versions wrap">
+    <section id="telecharger" class="release" aria-labelledby="version-titre">
+      <div class="release-main">
+        <span class="app-icon"><img src="/favicon.svg" alt="" width="72" height="72"></span>
+        <div>
+          <p class="eyebrow light">En développement</p>
+          <h2 id="version-titre">Version 1.0.0</h2>
+          <p>Android · Pas encore publiée</p>
+          <div class="actions">
+            <!-- APK : voir le commentaire dans index.html. Adapter aussi le statut juste au-dessus. -->
+            <span class="btn soon">APK bientôt disponible</span>
+            <a class="btn outline" href="#historique">Voir les étapes</a>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Installation, une fois l’APK disponible</h2>
+        <ol class="install">
+          <li>Téléchargez le fichier APK depuis ce site, sur votre téléphone Android.</li>
+          <li>Si Android vous le demande, autorisez votre navigateur à installer l’application.</li>
+          <li>Ouvrez Goutte à Goutte et connectez-vous. Désactivez ensuite cette autorisation.</li>
+        </ol>
+        <p class="muted">Android 7 minimum d’après la configuration actuelle.</p>
+      </div>
+    </section>
+
+    <section id="historique" aria-labelledby="historique-titre">
+      <p class="eyebrow">Historique</p>
+      <h2 id="historique-titre">Les étapes du développement</h2>
+      <p class="muted">Dates des enregistrements dans Git et des essais enregistrés par l’API. Ces étapes ne correspondent pas à des versions publiées.</p>
+
+      <ol class="timeline">
+        <li>
+          <details open>
+            <summary><span><b>Premiers essais de la pompe</b><time datetime="2026-12-01">1er décembre 2026</time></span></summary>
+            <ul class="changes">
+              <li>La vraie pompe a été démarrée et arrêtée à distance, lors d’essais de quelques secondes.</li>
+              <li>La prise a confirmé les six démarrages et les six arrêts. Ils apparaissent dans l’historique des arrosages.</li>
+            </ul>
+          </details>
+        </li>
+        <li>
+          <details>
+            <summary><span><b>Alertes, données réelles et mises à jour</b><time datetime="2026-11-30">30 novembre 2026</time></span></summary>
+            <ul class="changes">
+              <li>L’application peut afficher les vraies mesures de l’API, ou N/A si elles sont indisponibles.</li>
+              <li>L’utilisateur peut activer ou désactiver 11 alertes. Une alerte de sécurité sur la pompe reste toujours active.</li>
+              <li>Une page de démonstration, réservée aux administrateurs, permet de tester les alertes avec des valeurs fictives.</li>
+              <li>Les mises à jour à distance sont prévues dans le code, mais pas encore activées.</li>
+            </ul>
+          </details>
+        </li>
+        <li>
+          <details>
+            <summary><span><b>Première application</b><time datetime="2026-11-12">12 novembre 2026</time></span></summary>
+            <ul class="changes">
+              <li>Premiers écrans : jardin, capteurs, arrosage, alertes et réglages.</li>
+              <li>Association d’un Raspberry Pi avec un code.</li>
+            </ul>
+          </details>
+        </li>
+      </ol>
+    </section>
+
+    <section class="card" aria-labelledby="suite-titre">
+      <h2 id="suite-titre" class="card-title">La suite</h2>
+      <ul class="list">
+        <li>Tester la pompe plus longtemps : mesure de la consommation, arrêt automatique et sécurités.</li>
+        <li>Publier l’APK et tester les notifications envoyées par le serveur.</li>
+        <li>Installer la passerelle sur le Raspberry Pi.</li>
+        <li>Développer le back-office et mettre l’API en ligne.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <a href="./">Retour à l’accueil</a>
+      <p>SAÉ IoT · BUT MMI 3 · IUT Clermont Auvergne</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Goutte à Goutte : le potager qui sait quand il a soif</title>
+  <meta name="description" content="Goutte à Goutte est un jardin connecté : il mesure l’humidité du sol, tient compte de la météo et aide à arroser au bon moment, depuis un téléphone.">
+  <meta name="theme-color" content="#A9D6EA">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="Goutte à Goutte">
+  <meta property="og:title" content="Goutte à Goutte : le potager qui sait quand il a soif">
+  <meta property="og:description" content="Un jardin connecté qui mesure la terre, tient compte de la météo et aide à arroser au bon moment.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/style.css">
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+
+  <header class="hero">
+    <svg class="landscape" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs><radialGradient id="sun"><stop offset="0" stop-color="#FFE3A0"/><stop offset="1" stop-color="#FFE3A0" stop-opacity="0"/></radialGradient></defs>
+      <circle cx="1180" cy="90" r="110" fill="url(#sun)"/>
+      <circle cx="1180" cy="90" r="42" fill="#FFD27A"/>
+      <path class="cloud" d="M300 120a30 30 0 0 1 56-12 24 24 0 0 1 40 18H280a20 20 0 0 1 20-6z" fill="#FBFAF5" opacity=".9"/>
+      <path class="cloud slow" d="M820 70a22 22 0 0 1 42-9 18 18 0 0 1 30 14h-86a15 15 0 0 1 14-5z" fill="#FBFAF5" opacity=".8"/>
+      <path d="M0 300C260 230 480 260 720 280S1140 240 1440 260V420H0Z" fill="#A9CDB0"/>
+      <path d="M0 350C300 300 560 330 820 345S1220 320 1440 330V420H0Z" fill="#6FA383"/>
+      <g transform="translate(110 352)"><g class="plant"><path d="M0 0V-60" stroke="#2D5A40" stroke-width="5" stroke-linecap="round"/><path d="M0-32C-24-38-32-58-28-66-10-62 0-50 0-32Z" fill="#3F7A5A"/><path d="M0-46C20-52 30-70 26-78 10-74 0-62 0-46Z" fill="#4E8C68"/></g></g>
+      <g transform="translate(250 360)"><g class="plant slow"><path d="M0 0V-78" stroke="#2D5A40" stroke-width="5" stroke-linecap="round"/><path d="M0-36C-26-42-34-62-30-70-10-66 0-54 0-36Z" fill="#3F7A5A"/><circle cx="15" cy="-60" r="10" fill="#C8643B"/><circle cx="-12" cy="-74" r="8" fill="#B4532C"/></g></g>
+      <g transform="translate(1320 340)"><g class="plant"><path d="M0 0V-56" stroke="#2D5A40" stroke-width="5" stroke-linecap="round"/><path d="M0-28C-22-34-30-52-26-60-8-56 0-46 0-28Z" fill="#4E8C68"/><path d="M0-42C18-48 28-64 24-72 8-68 0-58 0-42Z" fill="#3F7A5A"/></g></g>
+    </svg>
+
+    <nav class="nav wrap" aria-label="Navigation principale">
+      <a class="brand" href="./"><img src="/favicon.svg" alt="" width="40" height="40">Goutte à Goutte</a>
+      <div class="nav-links">
+        <a href="#probleme">Le problème</a>
+        <a href="#fonctionnement">Fonctionnement</a>
+        <a href="#technique">Technique</a>
+        <a href="#vie-privee">Vie privée</a>
+        <a class="pill-link" href="#telecharger"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Télécharger</a>
+      </div>
+      <div class="nav-actions">
+        <a class="btn small light" href="./versions.html">Versions</a>
+        <a class="btn small dark" href="#demo">Voir la démo</a>
+      </div>
+    </nav>
+
+    <div class="hero-content wrap">
+      <div class="hero-text">
+        <p class="badge"><span class="dot"></span>Jardin connecté · Raspberry Pi · Zigbee</p>
+        <h1>Le potager qui sait quand il a soif.</h1>
+        <p class="lead">Goutte à Goutte mesure la terre, tient compte de la météo et aide à arroser au bon moment. Vous suivez tout depuis votre téléphone, même loin du jardin.</p>
+        <div class="actions">
+          <a class="btn green" href="#demo"><svg class="icon fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Voir la démo</a>
+          <a class="btn light" href="#fonctionnement">Comment ça marche</a>
+        </div>
+      </div>
+
+      <figure class="phone-figure">
+        <div class="phone" role="img" aria-label="Exemple d’écran de l’application : sol à 28 %, le sol a soif, et arrosage automatique reporté car de la pluie est prévue.">
+          <div class="screen" aria-hidden="true">
+            <p class="screen-title">Mon jardin</p>
+            <div class="screen-soil">
+              <div class="gauge">
+                <svg viewBox="0 0 116 116"><circle cx="58" cy="58" r="50" stroke="#EDE6DA"/><circle class="gauge-value" cx="58" cy="58" r="50" stroke="#C8643B"/></svg>
+                <span>28 %</span>
+              </div>
+              <div><b>Le sol a soif</b><small>Idéal : 30 à 45&nbsp;%</small></div>
+            </div>
+            <div class="screen-rain"><b>Arrosage automatique reporté</b><small>Pluie prévue dans les 12 h (3 mm)</small></div>
+            <div class="screen-button">Arroser maintenant</div>
+            <div class="screen-tiles"><div><b>14 °C</b><small>Sol</small></div><div><b>19 °C</b><small>Air</small></div></div>
+          </div>
+          <div class="toast" aria-hidden="true">
+            <span class="toast-icon"><svg class="icon" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></span>
+            <span><b>Arrosage terminé</b><small>10 min, environ 12 L</small></span>
+          </div>
+        </div>
+        <figcaption>Aperçu illustratif, pas des mesures réelles</figcaption>
+      </figure>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <!-- Masqué tant que l'API ne répond pas (voir src/main.js). -->
+    <section id="direct" class="wrap" aria-labelledby="direct-titre" hidden>
+      <div class="live">
+        <div class="live-text">
+          <h2 id="direct-titre" class="eyebrow"><span class="dot"></span>En direct du jardin</h2>
+          <p class="live-age" data-value="age"></p>
+          <p class="muted">Vraies mesures des capteurs, sans information sur la personne. L’eau est estimée.</p>
+        </div>
+        <dl class="live-values">
+          <div class="terra"><dt>Humidité du sol</dt><dd data-value="soilMoisture">N/A</dd></div>
+          <div class="water"><dt>Température du sol</dt><dd data-value="soilTemperature">N/A</dd></div>
+          <div class="green"><dt>Température de l’air</dt><dd data-value="airTemperature">N/A</dd></div>
+          <div class="sand"><dt>Eau ce mois-ci</dt><dd data-value="water">N/A</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="probleme" class="section wrap">
+      <div class="intro">
+        <p class="eyebrow terra">Le problème</p>
+        <h2>Un jardin, ça ne prévient pas quand il a soif.</h2>
+        <p>On arrose trop, pas assez, ou pas du tout quand on part quelques jours. Goutte à Goutte est né dans un jardin familial, avec un premier utilisateur bien réel : mon père.</p>
+      </div>
+      <p class="subtitle">La solution : un petit système qui surveille le jardin et vous aide à décider.</p>
+      <div class="grid three">
+        <article class="card">
+          <span class="tile green"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+          <h3>Arroser à distance</h3>
+          <p>Lancer ou couper la pompe depuis son téléphone, au travail comme en vacances.</p>
+        </article>
+        <article class="card">
+          <span class="tile terra"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg></span>
+          <h3>Connaître son sol</h3>
+          <p>Suivre l’humidité et la température de la terre, avec l’historique sur 24 h et 7 jours.</p>
+        </article>
+        <article class="card">
+          <span class="tile water"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span>
+          <h3>Éviter le gaspillage</h3>
+          <p>Arroser seulement quand c’est utile, et suivre l’eau estimée et l’électricité consommée.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="public" class="section compact wrap">
+      <div class="intro">
+        <p class="eyebrow">Pour qui ?</p>
+        <h2>Pour celles et ceux qui ont un jardin, pas le temps d’y être tout le temps.</h2>
+      </div>
+      <ul class="audience">
+        <li><b>Les particuliers</b> qui cultivent un potager chez eux, même sans rien connaître à la domotique.</li>
+        <li><b>Les personnes souvent absentes</b>, qui veulent garder un œil sur leurs plantes.</li>
+        <li><b>Celles qui veulent économiser l’eau</b> sans laisser leurs plantes se dessécher.</li>
+      </ul>
+    </section>
+
+    <section id="fonctionnement" class="section wrap">
+      <div class="intro">
+        <p class="eyebrow">Fonctionnement</p>
+        <h2>De la terre au téléphone, en quatre étapes.</h2>
+      </div>
+      <ol class="grid four steps">
+        <li class="card">
+          <span class="tile terra"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg></span>
+          <h3>Mesurer</h3>
+          <p>Une sonde dans la terre mesure son humidité et sa température. Un autre capteur surveille l’air.</p>
+        </li>
+        <li class="card">
+          <span class="tile green"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v7H4zM4 13h16v7H4zM8 7.5h.01M8 16.5h.01"/></svg></span>
+          <h3>Transmettre</h3>
+          <p>Le Raspberry Pi reçoit les mesures. Si l’API est injoignable, la passerelle garde celles qu’elle reçoit pour les envoyer plus tard.</p>
+        </li>
+        <li class="card">
+          <span class="tile water"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15a4 4 0 0 1 0-8 5 5 0 0 1 9.6 1.4A3.5 3.5 0 0 1 17 15zM9 18l-1 2M13 18l-1 2M17 18l-1 2"/></svg></span>
+          <h3>Décider</h3>
+          <p>Des règles comparent les mesures à leurs seuils. Pour arroser, elles regardent aussi la pluie prévue.</p>
+        </li>
+        <li class="card">
+          <span class="tile green"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg></span>
+          <h3>Agir et prévenir</h3>
+          <p>La pompe peut démarrer, et l’application signale ce qui compte : gel, sol trop sec, pile faible…</p>
+        </li>
+      </ol>
+      <div class="rule">
+        <h3>La règle d’arrosage</h3>
+        <p>Si le sol passe sous <b>30 %</b>, qu’il est prévu moins de <b>1 mm</b> de pluie dans les <b>12 h</b> et que la pompe n’a pas arrosé depuis <b>24 h</b>, elle est lancée pour <b>10 minutes</b>. L’API demande son arrêt plus tôt si le sol atteint 45 % ou si elle semble tourner à sec. Cette règle est <b>désactivée par défaut</b>. Si la météo est indisponible, elle ne bloque pas l’arrosage.</p>
+      </div>
+    </section>
+
+    <section id="demo" class="demo">
+      <div class="wrap">
+        <p class="eyebrow light">Démonstration</p>
+        <h2>Le jardin en vidéo.</h2>
+        <!-- VIDÉO (2 à 3 min) : ajouter demo.mp4, demo.jpg et demo.vtt (sous-titres) dans public/,
+             puis remplacer tout le bloc « video-soon » par :
+             <video class="video" controls preload="none" poster="/demo.jpg" width="1920" height="1080">
+               <source src="/demo.mp4" type="video/mp4">
+               <track kind="captions" src="/demo.vtt" srclang="fr" label="Français" default>
+             </video> -->
+        <div class="video video-soon">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"/></svg>
+          <p><b>Vidéo en préparation</b><br>Elle montrera les vrais capteurs et l’application dans le jardin.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="telecharger" class="section wrap" aria-labelledby="telecharger-titre">
+      <div class="download">
+        <svg class="download-plant" viewBox="0 0 420 320" aria-hidden="true"><path d="M210 320V120" stroke="#F5F2E8" stroke-width="10" stroke-linecap="round"/><path d="M210 220C150 220 110 180 110 120C170 120 210 160 210 220Z" fill="#F5F2E8"/><path d="M210 170C210 110 250 70 320 70C320 130 280 170 210 170Z" fill="#F5F2E8"/></svg>
+        <div class="download-text">
+          <p class="eyebrow light">Télécharger</p>
+          <h2 id="telecharger-titre">Votre jardin dans la poche.</h2>
+          <p>L’application est développée pour Android. Son fichier d’installation (APK) sera proposé ici dès qu’il sera prêt.</p>
+          <div class="actions">
+            <!-- APK : quand il est publié, remplacer ce <span> par
+                 <a class="btn light" href="ADRESSE_DE_L_APK">Télécharger l’APK</a> (faire pareil dans versions.html)
+                 et adapter le paragraphe au-dessus. -->
+            <span class="btn soon">APK bientôt disponible</span>
+            <a class="btn outline" href="./versions.html">Suivre les versions</a>
+          </div>
+          <p class="note">Android 7 minimum d’après la configuration actuelle. Pas de version iPhone prévue pour l’instant.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="technique" class="section wrap">
+      <div class="intro">
+        <p class="eyebrow water">Section technique</p>
+        <h2>Sous le capot.</h2>
+        <p>Les capteurs communiquent en Zigbee avec un Raspberry Pi. Une passerelle convertit chaque mesure dans un format commun et l’envoie à l’API. Les interfaces ne parlent qu’à cette API, jamais directement aux capteurs.</p>
+      </div>
+
+      <figure class="archi-figure">
+        <ol class="archi">
+          <li><h3>Capteurs et prise</h3><p>Sol, air et pompe</p><span class="link">Zigbee</span></li>
+          <li class="dark"><h3>Raspberry Pi</h3><p>Zigbee2MQTT, Mosquitto et la passerelle</p><span class="link">HTTPS et WebSocket</span></li>
+          <li class="mid"><h3>API</h3><p>Comptes, données, règles et alertes</p><span class="link">HTTPS et WebSocket</span></li>
+          <li><h3>Interfaces</h3><p>Application mobile et site vitrine. Back-office à venir</p></li>
+        </ol>
+        <figcaption>Architecture prévue. Les commandes de la pompe font le chemin inverse. Dans le prototype actuel, la passerelle fonctionne sur l’ordinateur de développement, pas encore sur le Raspberry Pi.</figcaption>
+      </figure>
+
+      <div class="grid two">
+        <div class="card">
+          <h3>Le matériel</h3>
+          <ul class="list">
+            <li>Sonde de sol Zigbee TS0601 : humidité et température</li>
+            <li>Capteur d’air Zigbee SONOFF SNZB-02D : température et humidité</li>
+            <li>Raspberry Pi 4 Model B et clé Zigbee SONOFF Dongle Plus</li>
+            <li>Pompe branchée sur une prise connectée Zigbee SONOFF S60ZBTPF</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Documentation et code</h3>
+          <ul class="tags">
+            <li>Zigbee2MQTT</li><li>MQTT</li><li>Node.js</li><li>TypeScript</li><li>Fastify</li><li>SQLite</li><li>Expo</li><li>Vite</li>
+          </ul>
+          <a class="btn dark wide" href="https://github.com/cubixoBG/goutte-a-goutte/tree/dev/Docs" target="_blank" rel="noopener">Documentation technique<span class="sr-only"> (nouvel onglet)</span></a>
+          <a class="btn outline-dark wide" href="https://github.com/cubixoBG/goutte-a-goutte" target="_blank" rel="noopener">Dépôt GitHub<span class="sr-only"> (nouvel onglet)</span></a>
+          <p class="muted">Dépôt privé : un compte GitHub autorisé est nécessaire.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="vie-privee" class="section compact wrap">
+      <div class="intro">
+        <p class="eyebrow">Vie privée</p>
+        <h2>On mesure la terre, pas les gens.</h2>
+      </div>
+      <div class="grid four">
+        <article class="card">
+          <span class="tile green"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7"/></svg></span>
+          <h3>Uniquement le jardin</h3>
+          <p>Nous n’utilisons ni caméra, ni micro, ni détecteur de présence. Seules les données utiles au jardin sont mesurées.</p>
+        </article>
+        <article class="card">
+          <span class="tile green"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <h3>90 jours de mesures</h3>
+          <p>Par défaut, l’API supprime automatiquement les mesures de plus de 90 jours, à son démarrage puis toutes les 24 h.</p>
+        </article>
+        <article class="card">
+          <span class="tile green"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3zM9 20v-6h6v6"/></svg></span>
+          <h3>Un réseau local</h3>
+          <p>Les capteurs communiquent localement. Le serveur MQTT n’est pas destiné à être ouvert sur Internet.</p>
+        </article>
+        <article class="card">
+          <span class="tile green"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+          <h3>Des comptes protégés</h3>
+          <p>L’API garde seulement une version hachée des mots de passe. Les accès dépendent du rôle de chaque compte.</p>
+        </article>
+      </div>
+      <details class="privacy">
+        <summary>Voir le détail des données</summary>
+        <ul class="list">
+          <li><b>Compte :</b> nom, adresse e-mail, rôle et mot de passe haché. Si les notifications sont activées, un identifiant de notification du téléphone. Ils servent à se connecter et à recevoir les alertes.</li>
+          <li><b>Jardin :</b> mesures, appareils, arrosages, alertes et journal technique. Le journal peut contenir l’identifiant interne d’un compte, par exemple lors d’une connexion. Les horaires d’arrosage peuvent donner des indices sur les habitudes : leur accès est limité aux comptes autorisés.</li>
+          <li><b>Conservation :</b> seules les mesures sont supprimées automatiquement après 90 jours par défaut. Dans ce prototype, les comptes, arrosages, alertes et le journal n’ont pas encore de durée de conservation automatique.</li>
+          <li><b>Services extérieurs :</b> si la météo est activée, les coordonnées du jardin sont envoyées à Open-Meteo. Si les notifications envoyées par le serveur sont activées, leur contenu passe par Expo, puis par Google sur Android.</li>
+          <li><b>Hébergement :</b> ce site est hébergé par Hostinger. L’API du prototype fonctionne sur l’ordinateur de développement, en France. Elle n’est pas encore en ligne.</li>
+          <li><b>Ce site :</b> il n’utilise ni cookie ni outil de suivi, et ses polices sont hébergées avec lui. Hostinger peut recevoir des données de connexion, comme l’adresse IP. Si le bloc « En direct » est activé, votre navigateur contacte aussi l’API, qui ne publie ni le nom, ni l’adresse du jardin, ni les horaires d’arrosage.</li>
+        </ul>
+      </details>
+    </section>
+
+    <section class="author" aria-labelledby="auteur-titre">
+      <div class="wrap">
+        <span class="author-logo"><img src="/favicon.svg" alt="" width="72" height="72" loading="lazy"></span>
+        <div>
+          <p class="eyebrow">À l’origine du projet</p>
+          <h2 id="auteur-titre">BONNE Morgan</h2>
+          <p>En BUT MMI 3, parcours Développement web et dispositifs interactifs, à l’IUT Clermont Auvergne (Le Puy-en-Velay). Goutte à Goutte est un projet individuel réalisé pour la SAÉ IoT 2026–2027.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p class="brand"><img src="/favicon.svg" alt="" width="30" height="30" loading="lazy">Goutte à Goutte</p>
+      <p>Code développé avec l’aide de Claude (Anthropic). Le produit lui-même n’utilise pas d’IA.</p>
+      <p>SAÉ IoT · BUT MMI 3 · IUT Clermont Auvergne</p>
+    </div>
+  </footer>
+</body>
+</html>

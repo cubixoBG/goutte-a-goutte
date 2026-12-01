@@ -286,6 +286,22 @@ describe('droits d’accès', () => {
     db.prepare('DELETE FROM devices WHERE ieee = ?').run(ieee);
   });
 
+  it('données publiques : désactivées par défaut, puis sans aucun identifiant', async () => {
+    expect((await app.inject({ url: '/public/garden' })).statusCode).toBe(404);
+
+    const { app: open } = await buildApp(loadConfig({ JWT_SECRET: 'x'.repeat(32), LOG_LEVEL: 'silent', PUBLIC_TERMINAL_ID: terminalId }));
+    try {
+      const res = await open.inject({ url: '/public/garden' });
+      expect(res.statusCode).toBe(200);
+      expect(Object.keys(res.json()).sort()).toEqual(['airTemperature', 'measuredAt', 'monthWaterLiters', 'soilMoisture', 'soilTemperature']);
+      expect(res.json().soilMoisture).toEqual(expect.any(Number));
+      expect(res.json().measuredAt).toEqual(expect.any(String));
+      expect(res.body).not.toContain(terminalId);
+    } finally {
+      await open.close();
+    }
+  });
+
   it('route protégée sans jeton : 401 ; jeton révoqué après déconnexion : 401', async () => {
     expect((await app.inject({ url: '/me' })).statusCode).toBe(401);
     const headers = await login('voisin@exemple.fr');

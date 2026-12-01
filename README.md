@@ -11,7 +11,7 @@ Projet de la SAÉ IoT, BUT MMI 3 (parcours Développement web et dispositifs int
 | Terminal IoT | Raspberry Pi 4, Zigbee2MQTT, Mosquitto et une passerelle qui transmet les mesures à l'API |
 | API et back-office | Comptes, moteur de règles, notifications, gestion des capteurs |
 | Application mobile | Expo / React Native, pour suivre le jardin et piloter la pompe |
-| Site vitrine | Présentation du projet |
+| Site vitrine | Présentation du projet ([en ligne](https://jardin.morgan-bonne.fr), code dans [`apps/vitrine`](apps/vitrine/README.md)) |
 
 ## Branches
 

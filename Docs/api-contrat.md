@@ -7,7 +7,7 @@
 
 - Base URL : variable `EXPO_PUBLIC_API_URL` côté app (ex. `https://api.exemple.fr`). HTTPS obligatoire en production.
 - Corps et réponses en JSON (`Content-Type: application/json`). Dates au format ISO 8601 (`2026-11-12T08:30:00.000Z`).
-- Authentification : `Authorization: Bearer <token>` sur toutes les routes sauf `POST /auth/login`.
+- Authentification : `Authorization: Bearer <token>` sur toutes les routes sauf `POST /auth/login`, `GET /health` et `GET /public/garden`.
 - `401` sur une route authentifiée : le client efface son jeton et revient à l'écran de connexion.
 - Erreurs : code HTTP adapté (`400`, `401`, `403`, `404`, `409`, `5xx`). Le corps d'erreur est libre ; l'app n'affiche jamais son détail, seulement un message générique en français.
 
@@ -89,6 +89,15 @@ type GardenSummary = {
   month: { waterLiters: number | null; energyKwh: number | null };
 };
 ```
+
+## Données publiques (site vitrine)
+
+| Méthode | Route | Réponse |
+|---|---|---|
+| GET | `/public/garden` | `200 { soilMoisture, soilTemperature, airTemperature, monthWaterLiters, measuredAt }` · `404` si désactivé |
+
+- Sans connexion, 60 requêtes par minute et par IP. Désactivé tant que `PUBLIC_TERMINAL_ID` est vide ; l'adresse du site doit être dans `CORS_ORIGINS`.
+- `null` = mesure indisponible. `measuredAt` est la date du plus ancien des derniers messages utilisés. `monthWaterLiters` est une estimation. Aucun identifiant, nom, position ni horaire d'arrosage.
 
 ## Terminaux
 

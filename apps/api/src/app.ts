@@ -14,6 +14,7 @@ import { registerAccountRoutes } from './routes/account.ts';
 import { registerDemoRoutes } from './routes/demo.ts';
 import { registerDeviceRoutes } from './routes/devices.ts';
 import { registerGardenRoutes } from './routes/garden.ts';
+import { registerPublicRoutes } from './routes/public.ts';
 import { registerRealtimeRoute } from './routes/realtime.ts';
 import { registerTerminalApiRoutes } from './routes/terminal-api.ts';
 import { registerTerminalRoutes } from './routes/terminals.ts';
@@ -118,6 +119,7 @@ export async function buildApp(config: Config): Promise<{ app: App; automation: 
   registerTerminalRoutes(app);
   registerTerminalApiRoutes(app, automation);
   registerDemoRoutes(app);
+  registerPublicRoutes(app, config);
   registerRealtimeRoute(app);
 
   return { app, automation };

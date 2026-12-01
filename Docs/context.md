@@ -38,7 +38,8 @@ Les 3 interfaces ne parlent **qu'à l'API**, jamais directement au terminal.
 ## Matériel
 
 - Kit standard : Pi 4 ou 5 (4 Go), clé Zigbee 3.0 + rallonge, détecteur de présence, capteur d'ouverture, capteur température/humidité, prise connectée, bouton sans fil.
-- **Matériel retenu (2026-11-30)** : pompe à eau pilotée par une prise connectée, capteur d'air (température + humidité), capteur d'humidité du sol. Modèles exacts à relever dans Zigbee2MQTT.
+- **Matériel retenu (2026-11-30)** : pompe à eau pilotée par une prise connectée, capteur d'air (température + humidité), capteur d'humidité du sol. Modèles : prise SONOFF S60ZBTPF, capteur d'air SONOFF SNZB-02D, sonde de sol Tuya TS0601_soil_3.
+- **Pompe testée (2026-12-01)** : 6 démarrages et 6 arrêts manuels confirmés par la prise (essais de 1,5 à 5 s). Elle a mesuré jusqu'à 0,06 A, mais toujours 0 W : **faire un essai surveillé de plus de 30 s**, car sous 2 W pendant 30 s, `pump_safety` coupe la pompe. L'arrêt programmé et les sécurités restent à tester avec le vrai matériel.
 - **[À DÉCIDER]** troisième type de capteur : le sujet en demande au moins 3 en plus de l'actionneur. Les capteurs de mouvement (SNZB-03P) et d'ouverture (SNZB-04P) du kit sont désactivés à la demande de l'utilisateur (pas d'abri dans le jardin) ; c'est réversible avec `npm run device:disable`.
 - **Terminal confirmé (2026-11-12) : Raspberry Pi 4 Model B.** Raspberry Pi OS Lite 64 bits + Docker. Clé Zigbee sur la rallonge USB, loin des ports USB 3 bleus (interférences 2,4 GHz). Quantité de RAM à confirmer.
 - Capteurs en plus (humidité du sol, luminosité, fuite d'eau…) : **à demander avant la fin de J2**, modèle à vérifier dans la liste de compatibilité Zigbee2MQTT.
@@ -75,4 +76,5 @@ A Terminal 20 · B API/back-office 20 · C App mobile 20 · D Vitrine 10 · E Qu
 - **Démo** : en salle à l'IUT.
 - **J1 = 2026-11-09**. Note de cadrage due ce soir.
 - **App** : Expo en APK, development build (ADR 0003).
-- **[À DÉCIDER]** règle phare, stack back/vitrine. Suivi des questions ouvertes : `A-DEMANDER-DEMAIN.md`.
+- **Site vitrine** : HTML/CSS + Vite (ADR 0010).
+- **[À DÉCIDER]** règle phare, stack back. Suivi des questions ouvertes : `A-DEMANDER-DEMAIN.md`.
