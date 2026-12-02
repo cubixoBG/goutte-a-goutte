@@ -1,12 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/config.js';
 
+// Valeurs tirées au hasard à chaque lancement : aucun identifiant écrit dans le code.
+const TERMINAL_KEY = randomUUID();
+const MQTT_PASSWORD = randomUUID();
 const valid = {
   API_URL: 'https://api.exemple.fr/',
   TERMINAL_ID: 't1',
-  TERMINAL_KEY: 'cle-secrete-123',
+  TERMINAL_KEY,
   MQTT_USER: 'gateway',
-  MQTT_PASSWORD: 'mdp-secret-456',
+  MQTT_PASSWORD,
 };
 
 describe('parseConfig', () => {
@@ -32,7 +36,7 @@ describe('parseConfig', () => {
       message = (err as Error).message;
     }
     expect(message).toContain('TERMINAL_ID');
-    expect(message).not.toContain('cle-secrete-123');
-    expect(message).not.toContain('mdp-secret-456');
+    expect(message).not.toContain(TERMINAL_KEY);
+    expect(message).not.toContain(MQTT_PASSWORD);
   });
 });

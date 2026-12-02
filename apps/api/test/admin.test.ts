@@ -21,8 +21,10 @@ let door: string;
 let air: string;
 let plug: string;
 
-const KEY = 'cle-de-test-suffisamment-longue-0123456789';
-const PASSWORD = 'mot-de-passe-solide';
+// Valeurs tirées au hasard à chaque lancement : aucun identifiant écrit dans le code.
+const KEY = `${randomUUID()}${randomUUID()}`;
+const PASSWORD = randomUUID();
+const NEW_PASSWORD = randomUUID();
 const terminalId = randomUUID();
 const terminalAuth = { authorization: `Terminal ${terminalId}:${KEY}` };
 const ORIGIN = 'https://admin.exemple.fr';
@@ -135,11 +137,11 @@ describe('comptes', () => {
     ws.send(JSON.stringify({ type: 'auth', token: old.authorization.slice(7) }));
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    expect((await call('PATCH', `/admin/users/${id}`, { password: 'un-autre-mot-de-passe' })).statusCode).toBe(200);
+    expect((await call('PATCH', `/admin/users/${id}`, { password: NEW_PASSWORD })).statusCode).toBe(200);
     expect(await closed).toBe(4401);
     expect((await call('GET', '/me', undefined, old)).statusCode).toBe(401);
     expect((await login('session@exemple.fr')).status).toBe(401);
-    const fresh = await login('session@exemple.fr', 'un-autre-mot-de-passe');
+    const fresh = await login('session@exemple.fr', NEW_PASSWORD);
     expect((await call('GET', '/me', undefined, fresh.headers)).statusCode).toBe(200);
 
     // Le rôle s'applique tout de suite, et la suppression coupe l'accès.
