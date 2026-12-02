@@ -1,0 +1,22 @@
+# Service systemd de la passerelle Goutte à Goutte.
+# Installation : voir apps/gateway/README.md (étape « Lancer au démarrage »).
+# À ADAPTER : le chemin de Node dans ExecStart. Node est installé via nvm,
+# donc il n'est pas dans /usr/bin : lancer `which node` (connecté en tant que iot)
+# et recopier le résultat, ex. /home/iot/.nvm/versions/node/v24.13.0/bin/node
+
+[Unit]
+Description=Passerelle Goutte à Goutte (Zigbee2MQTT -> API)
+After=network-online.target mosquitto.service zigbee2mqtt.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=iot
+WorkingDirectory=/home/iot/goutte-gateway
+EnvironmentFile=/home/iot/goutte-gateway/.env
+ExecStart=/home/iot/.nvm/versions/node/v24.13.0/bin/node dist/index.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,36 @@
+# Petit serveur derrière Traefik, qui s'occupe du HTTPS. Il sert le back-office et transmet les demandes à l'API.
+{
+	admin off
+	persist_config off
+	auto_https off
+	servers {
+		# Garde l'adresse du visiteur transmise par Traefik : elle sert à limiter les essais de connexion.
+		trusted_proxies static private_ranges
+	}
+}
+
+http://api-jardin.morgan-bonne.fr:8080 {
+	reverse_proxy jardin-api:3000
+}
+
+http://admin-jardin.morgan-bonne.fr:8080 {
+	# Même adresse que le back-office : aucun réglage CORS.
+	handle_path /api/* {
+		reverse_proxy jardin-api:3000
+	}
+	handle {
+		header {
+			Content-Security-Policy "default-src 'self'; font-src 'self' data:; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options nosniff
+			X-Robots-Tag "noindex, nofollow"
+			Referrer-Policy no-referrer
+			Strict-Transport-Security "max-age=31536000"
+		}
+		root * /srv/admin
+		file_server
+	}
+}
+
+:8080 {
+	respond 404
+}
