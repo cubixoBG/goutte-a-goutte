@@ -109,7 +109,7 @@
         <p>On arrose trop, pas assez, ou pas du tout quand on part quelques jours. Goutte à Goutte est né dans un jardin familial, avec un premier utilisateur bien réel : mon père.</p>
       </div>
       <p class="subtitle">La solution : un petit système qui surveille le jardin et vous aide à décider.</p>
-      <div class="grid three">
+      <div class="grid three swipe" role="region" aria-label="Ce que fait Goutte à Goutte" tabindex="0">
         <article class="card">
           <span class="tile green"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
           <h3>Arroser à distance</h3>
@@ -133,7 +133,7 @@
         <p class="eyebrow">Pour qui ?</p>
         <h2>Pour celles et ceux qui ont un jardin, pas le temps d’y être tout le temps.</h2>
       </div>
-      <ul class="audience">
+      <ul class="audience swipe" aria-label="Publics" tabindex="0">
         <li><b>Les particuliers</b> qui cultivent un potager chez eux, même sans rien connaître à la domotique.</li>
         <li><b>Les personnes souvent absentes</b>, qui veulent garder un œil sur leurs plantes.</li>
         <li><b>Celles qui veulent économiser l’eau</b> sans laisser leurs plantes se dessécher.</li>
@@ -145,7 +145,7 @@
         <p class="eyebrow">Fonctionnement</p>
         <h2>De la terre au téléphone, en quatre étapes.</h2>
       </div>
-      <ol class="grid four steps">
+      <ol class="grid four steps swipe" aria-label="Les quatre étapes" tabindex="0">
         <li class="card">
           <span class="tile terra"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg></span>
           <h3>Mesurer</h3>
@@ -196,12 +196,10 @@
         <div class="download-text">
           <p class="eyebrow light">Télécharger</p>
           <h2 id="telecharger-titre">Votre jardin dans la poche.</h2>
-          <p>L’application est développée pour Android. Son fichier d’installation (APK) sera proposé ici dès qu’il sera prêt.</p>
+          <p>L’application Android s’installe avec un fichier APK. La version 1.0.0 est une version de test : un compte est nécessaire pour l’utiliser.</p>
           <div class="actions">
-            <!-- APK : quand il est publié, remplacer ce <span> par
-                 <a class="btn light" href="ADRESSE_DE_L_APK">Télécharger l’APK</a> (faire pareil dans versions.html)
-                 et adapter le paragraphe au-dessus. -->
-            <span class="btn soon">APK bientôt disponible</span>
+            <!-- APK : nouveau fichier dans public/, puis changer le nom ici et dans versions.html -->
+            <a class="btn light" href="/goutte-a-goutte-1.0.0.apk" download>Télécharger l’APK (109 Mo)</a>
             <a class="btn outline" href="./versions.html">Suivre les versions</a>
           </div>
           <p class="note">Android 7 minimum d’après la configuration actuelle. Pas de version iPhone prévue pour l’instant.</p>
@@ -217,7 +215,7 @@
       </div>
 
       <figure class="archi-figure">
-        <ol class="archi">
+        <ol class="archi" aria-label="Chemin des données" tabindex="0">
           <li><h3>Capteurs et prise</h3><p>Sol, air, ouverture et pompe</p><span class="link">Zigbee</span></li>
           <li class="dark"><h3>Raspberry Pi</h3><p>Zigbee2MQTT, Mosquitto et la passerelle</p><span class="link">HTTPS et WebSocket</span></li>
           <li class="mid"><h3>API</h3><p>Comptes, données, règles et alertes</p><span class="link">HTTPS et WebSocket</span></li>
@@ -254,7 +252,7 @@
         <p class="eyebrow">Vie privée</p>
         <h2>Seulement les données utiles au jardin.</h2>
       </div>
-      <div class="grid four">
+      <div class="grid four swipe" role="region" aria-label="Protection des données" tabindex="0">
         <article class="card">
           <span class="tile green"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7"/></svg></span>
           <h3>Uniquement le jardin</h3>

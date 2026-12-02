@@ -51,10 +51,21 @@ npx eas-cli@latest update:configure   # ajoute l'adresse des mises à jour dans 
 npx eas-cli@latest env:set --environment preview --visibility plaintext --name EXPO_PUBLIC_API_MODE --value live
 npx eas-cli@latest env:set --environment preview --visibility plaintext --name EXPO_PUBLIC_API_URL --value https://ADRESSE-DE-L-API
 npx eas-cli@latest env:list preview   # vérifier l'adresse HTTPS
-npx eas-cli@latest build --profile preview --platform android
 ```
 
-Après `update:configure`, vérifier que `runtimeVersion` vaut toujours `{ "policy": "appVersion" }` et que le canal `preview` est toujours dans `eas.json`. Installer ensuite l'APK avec le lien affiché à la fin du build.
+Après `update:configure`, vérifier que `runtimeVersion` vaut toujours `{ "policy": "appVersion" }` et que le canal `preview` est toujours dans `eas.json`.
+
+Créer un APK (PowerShell, depuis `apps/mobile`) :
+
+```powershell
+$env:EAS_NO_VCS = '1'
+npx eas-cli@latest build:inspect --platform android --profile preview --stage archive --output "$env:TEMP\archive-eas"
+# Regarder le contenu du dossier avant de continuer
+npx eas-cli@latest build --platform android --profile preview
+Remove-Item Env:EAS_NO_VCS
+```
+
+**Vérifier l'archive avant chaque envoi** : elle doit contenir seulement `apps/mobile`, sans base de données, `.env`, historique Git ni clé. Sans le `.easignore` à la racine, les bases de données locales et l'historique Git (avec l'e-mail de l'auteur) seraient envoyés à Expo. Dans ce fichier, ne pas mettre de `/` à la fin des lignes `!/apps` et `!/apps/mobile` : l'archive serait vide. Supprimer ensuite le dossier `archive-eas`. Installer l'APK avec le lien affiché à la fin du build.
 
 Publier une mise à jour (après `npm run typecheck`, `npm run lint` et `npm test`) :
 

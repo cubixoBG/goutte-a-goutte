@@ -8,6 +8,9 @@ dist/
 !.env.example
 secret.yaml
 
+# APK du site : plus de 100 Mo, refusé par GitHub. Il est mis en ligne avec le site.
+apps/vitrine/public/*.apk
+
 # Réglages locaux de Claude Code
 .claude/
 

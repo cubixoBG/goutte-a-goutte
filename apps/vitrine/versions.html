@@ -44,18 +44,18 @@
       <div class="release-main">
         <span class="app-icon"><img src="/favicon.svg" alt="" width="72" height="72"></span>
         <div>
-          <p class="eyebrow light">En développement</p>
+          <p class="eyebrow light">Version de test</p>
           <h2 id="version-titre">Version 1.0.0</h2>
-          <p>Android · Pas encore publiée</p>
+          <p>Android · Publiée le 2 décembre 2026 · 109 Mo</p>
           <div class="actions">
             <!-- APK : voir le commentaire dans index.html. Adapter aussi le statut juste au-dessus. -->
-            <span class="btn soon">APK bientôt disponible</span>
+            <a class="btn light" href="/goutte-a-goutte-1.0.0.apk" download>Télécharger l’APK</a>
             <a class="btn outline" href="#historique">Voir les étapes</a>
           </div>
         </div>
       </div>
       <div class="card">
-        <h2 class="card-title">Installation, une fois l’APK disponible</h2>
+        <h2 class="card-title">Installation</h2>
         <ol class="install">
           <li>Téléchargez le fichier APK depuis ce site, sur votre téléphone Android.</li>
           <li>Si Android vous le demande, autorisez votre navigateur à installer l’application.</li>
@@ -73,6 +73,16 @@
       <ol class="timeline">
         <li>
           <details open>
+            <summary><span><b>Première version à installer</b><time datetime="2026-12-02">2 décembre 2026</time></span></summary>
+            <ul class="changes">
+              <li>L’application Android peut être téléchargée sur ce site, sous forme d’APK.</li>
+              <li>Elle utilise l’API en ligne et peut recevoir des mises à jour à distance.</li>
+              <li>Les notifications envoyées par le serveur ne sont pas encore actives dans cette version.</li>
+            </ul>
+          </details>
+        </li>
+        <li>
+          <details>
             <summary><span><b>Back-office, API en ligne, météo et essais de la pompe</b><time datetime="2026-12-01">1er décembre 2026</time></span></summary>
             <ul class="changes">
               <li>Le back-office permet de gérer les capteurs, les comptes, le journal et des règles « si… alors… ».</li>
@@ -110,7 +120,7 @@
       <h2 id="suite-titre" class="card-title">La suite</h2>
       <ul class="list">
         <li>Tester la pompe plus longtemps : mesure de la consommation, arrêt automatique et sécurités.</li>
-        <li>Publier l’APK et tester les notifications envoyées par le serveur.</li>
+        <li>Activer et tester les notifications envoyées par le serveur.</li>
         <li>Installer la passerelle sur le Raspberry Pi.</li>
         <li>Tester le back-office et ses règles avec les vrais capteurs.</li>
       </ul>

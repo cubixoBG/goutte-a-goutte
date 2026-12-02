@@ -31,7 +31,7 @@ vite.config.js              les deux pages et les balises qui dépendent de l'ad
 ## À compléter
 
 - [ ] **Vidéo (2 à 3 min)** : suivre le commentaire `VIDÉO` dans `index.html`. Prévoir des sous-titres. Compresser la vidéo avant de l'ajouter : GitHub refuse les fichiers de plus de 100 Mo.
-- [ ] **APK** : suivre le commentaire `APK` dans les **deux** pages. Revérifier la version minimale d'Android et mettre à jour la page Versions.
+- [x] **APK** : version 1.0.0 publiée le 2 décembre 2026. Pour une nouvelle version, mettre le fichier dans `public/` (ignoré par Git, car il dépasse 100 Mo), suivre le commentaire `APK` dans les **deux** pages et mettre à jour la page Versions.
 - [ ] **Dépôt GitHub** : il est privé, les liens ne s'ouvrent donc que pour les comptes autorisés. Donner accès à l'enseignant. Le lien vers la documentation utilise la branche `dev` : le remplacer par `main` pour le rendu.
 - [ ] **Vie privée** : ajouter un moyen de contact. Ajouter le pays d'hébergement du site (à vérifier dans hPanel). Mettre à jour les informations sur l'API quand elle sera en ligne, ainsi que la durée si `RETENTION_DAYS` change. Définir aussi une durée pour les données qui n'en ont pas encore.
 - [ ] Mettre à jour les mentions « en cours » et « à venir » (essais longs de la pompe, passerelle, back-office) au fil du projet.
