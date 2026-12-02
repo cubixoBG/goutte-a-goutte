@@ -12,7 +12,9 @@ import { eventsBody } from '../src/schemas.ts';
 import { checkAlerts } from '../src/services/alert-monitor.ts';
 
 let app: App;
-const KEY = 'cle-de-test-suffisamment-longue-0123456789';
+// Valeurs tirées au hasard à chaque lancement : aucun identifiant écrit dans le code.
+const KEY = `${randomUUID()}${randomUUID()}`;
+const PASSWORD = randomUUID();
 const terminalId = randomUUID();
 const otherTerminalId = randomUUID();
 const auth = { authorization: `Terminal ${terminalId}:${KEY}` };
@@ -34,7 +36,7 @@ async function createUser(email: string, role: 'admin' | 'user') {
     email,
     'Test',
     role,
-    await hashPassword('mot-de-passe-solide'),
+    await hashPassword(PASSWORD),
     now(),
   );
   return id;
@@ -42,7 +44,7 @@ async function createUser(email: string, role: 'admin' | 'user') {
 async function login(email: string) {
   // IP différente à chaque fois : la limite de 5 connexions/min par IP est testée à part.
   const remoteAddress = `10.0.0.${Math.floor(Math.random() * 250)}`;
-  const res = await app.inject({ method: 'POST', url: '/auth/login', remoteAddress, payload: { email, password: 'mot-de-passe-solide' } });
+  const res = await app.inject({ method: 'POST', url: '/auth/login', remoteAddress, payload: { email, password: PASSWORD } });
   return { authorization: `Bearer ${res.json().token}` };
 }
 
@@ -67,10 +69,11 @@ afterAll(() => app.close());
 
 describe('mots de passe', () => {
   it('hachage salé et vérification', async () => {
-    const a = await hashPassword('secret-123456');
-    expect(a).not.toContain('secret');
-    expect(a).not.toBe(await hashPassword('secret-123456')); // sel différent
-    expect(await verifyPassword('secret-123456', a)).toBe(true);
+    const secret = randomUUID();
+    const a = await hashPassword(secret);
+    expect(a).not.toContain(secret);
+    expect(a).not.toBe(await hashPassword(secret)); // sel différent
+    expect(await verifyPassword(secret, a)).toBe(true);
     expect(await verifyPassword('mauvais', a)).toBe(false);
   });
 
